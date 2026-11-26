@@ -206,7 +206,7 @@ viewer/
 
 | M2 AsciiDoc (≈1.5 wk)
 | asciidoctor.js worker, includes over `doc://`, images, attributes, TOC, xref across files, stem, highlighting, `[wavedrom]` block and `wavedrom::` block macro.
-| All ~300 `.adoc` files in `newmsx-handover/` render without converter errors. The structural diff against the local Ruby `asciidoctor` output is clean on the corpus.
+| All ~300 `.adoc` files in `~/projects/newmsx-handover/` (outside this repo) render without converter errors. The structural diff against the local Ruby `asciidoctor` output is clean on the corpus.
 
 | M3a RST block parser (≈1.5 wk)
 | Sections, lists, literal/line/quote blocks, field/option lists, grid and simple tables, comments, targets, directive framework, admonitions, `code-block`, `image`/`figure`, `include`.
@@ -237,7 +237,7 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | v4.3.0 is a native ESM port: *no Opal, no `eval`*, so the strict CSP holds (`script-src 'self'`, no `unsafe-eval`). Its API is async: `convert()` returns a Promise, and block processors must be `async` (`await reader.read()`). The worker bundle is 374 KB minified.
 
 | Corpus
-| All 250 `.adoc` files in `newmsx-handover/` convert with *0 failures*, in 8–13 ms per file on average (Node). The largest is `vdp-hw-run-v9958.adoc` (105 KiB), which takes 49 ms in Node and 161 ms cold in the browser worker. The only messages are 46 "level 0 sections can only be used when doctype is book", which Ruby asciidoctor also reports.
+| All 250 `.adoc` files in `~/projects/newmsx-handover/` (outside this repo) convert with *0 failures*, in 8–13 ms per file on average (Node). The largest is `vdp-hw-run-v9958.adoc` (105 KiB), which takes 49 ms in Node and 161 ms cold in the browser worker. The only messages are 46 "level 0 sections can only be used when doctype is book", which Ruby asciidoctor also reports.
 
 | WaveDrom
 | v3.8.0 `renderAny` is DOM-free. Sources are parsed with JSON5 instead of `eval`. Timing, `reg` (bitfield), `assign` and the dark skin all render, and broken sources show an error box. Lessons learned: inline SVGs leak `<style>` and `<defs>` ids between diagrams, so every diagram is shown as an `<img>` with a data URI (isolated, and SVG scripts can't run). WaveDrom also always paints a white background, which we strip for the dark skin.
@@ -249,7 +249,7 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | Builds cleanly (Tauri 2.12.7) on Fedora 45 / WebKitGTK 2.54, with tests and clippy clean. The release binary is *6.1 MB*, stripped, with thin LTO and all JS embedded. A smoke mode (`DOCVIEW_SMOKE=1`) renders inside the real webview, prints a JSON report and exits non-zero on failure. In WebKitGTK the large corpus file converts in 160 ms (213 ms total), `wavedrom.adoc` takes 102–125 ms with all diagrams rendered, and the RST sample takes 2 ms. Module workers, the CSP and the `<img>` diagrams all work in WebKitGTK. On Linux the app needs the `webkit2gtk4.1`, `gtk3`, `libsoup3`, `librsvg2` and `dbus` development packages to build.
 
 | Still open
-| macOS and Windows builds: CI is written (including smoke tests) but needs a git repository and a remote to run. The window opened scrolled partway down instead of at the top; investigate in M1 together with scroll keeping.
+| *Linux is the main target.* macOS and Windows builds are paused until the user clears them. The CI steps for both stay in place, and only the matrix is Linux-only. Until then, M5's dmg/msi packaging and signing are out of scope. The window opened scrolled partway down instead of at the top; investigate in M1 together with scroll keeping.
 |===
 
 == 7. Testing
@@ -257,7 +257,7 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
 * *Reference oracles*: Ruby `asciidoctor` and `pandoc` are installed locally, and `rst2html` (docutils, test-time only via `pip`) serves as the RST reference. Compare normalized DOM structure, not exact bytes.
 * *RST parser*: unit tests per construct, the docutils functional test inputs as a conformance suite, and `cargo-fuzz` with a corpus seeded from those inputs.
-* *Corpus smoke test*: a headless run (`viewer --render-to-html DIR`, a hidden debug CLI) over every `.adoc`/`.md` in `newmsx-handover/`. It fails on any converter error or diagram error.
+* *Corpus smoke test*: a headless run (`viewer --render-to-html DIR`, a hidden debug CLI) over every `.adoc`/`.md` in `~/projects/newmsx-handover/` (outside this repo). It fails on any converter error or diagram error.
 * *UI*: Playwright against the Vite frontend with a mocked IPC, plus a WebDriver smoke test on each OS in CI.
 * *Security tests*: hostile docs with script injection, `include::/etc/passwd[]`, remote image beacons, and a mermaid XSS payload.
 
