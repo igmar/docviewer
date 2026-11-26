@@ -6,8 +6,12 @@
     <title>docview</title>
   </head>
   <body>
-    <main id="content"></main>
-    <footer id="status"></footer>
+    <!-- App element ids are vw-prefixed so document ids can never collide. -->
+    <div id="vw-app">
+      <nav id="vw-outline" aria-label="Outline"></nav>
+      <main id="vw-content"><article id="vw-doc"></article></main>
+    </div>
+    <footer id="vw-status"><span id="vw-status-doc"></span><span id="vw-status-notice" role="status"></span></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -10,15 +10,13 @@
     "beforeBuildCommand": "npm run build"
   },
   "app": {
-    "windows": [
-      { "label": "main", "title": "docview", "width": 1100, "height": 820, "dragDropEnabled": true }
-    ],
+    "windows": [],
     "security": {
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data:",
+        "img-src": "'self' data: doc: http://doc.localhost",
         "font-src": "'self' data:",
         "worker-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost",
@@ -26,12 +24,20 @@
         "base-uri": "'none'",
         "form-action": "'none'"
       },
-      "dangerousDisableAssetCspModification": ["style-src"]
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
   }
 }

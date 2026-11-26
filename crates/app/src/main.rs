@@ -1,121 +1,210 @@
 // Hide the console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use serde::Serialize;
+mod document;
+mod menu;
+mod protocol;
+mod settings;
+mod watch;
+
+use docview_core::{Format, sandbox};
+use document::LoadedDocument;
+use serde::{Deserialize, Serialize};
+use settings::{Settings, ViewSettings};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
-use tauri::{Manager, State, WebviewWindow};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
-/// Refuse to load anything larger than this; a viewer has no business
-/// slurping multi-hundred-megabyte files into a webview.
-const MAX_DOCUMENT_BYTES: u64 = 64 * 1024 * 1024;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-enum Format {
-    Asciidoc,
-    Rst,
-    Markdown,
-    Unknown,
+/// The document being shown.
+pub struct Current {
+    pub path: PathBuf,
+    /// Embedded resources must stay inside this (see docview_core::sandbox).
+    pub root: PathBuf,
+    /// Kept alive for live reload; dropping it stops watching.
+    _watcher: Option<notify::RecommendedWatcher>,
 }
 
-fn detect(path: &Path) -> Format {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    match ext.as_str() {
-        "adoc" | "asciidoc" | "asc" => Format::Asciidoc,
-        "rst" | "rest" => Format::Rst,
-        "md" | "markdown" | "mdown" | "mkd" => Format::Markdown,
-        _ => Format::Unknown,
-    }
+pub struct AppState {
+    pub current: Mutex<Option<Current>>,
+    pub settings: Mutex<Settings>,
+    settings_path: PathBuf,
+    initial: Mutex<Option<PathBuf>>,
+    smoke: bool,
+    pub recent_menu: Mutex<Option<tauri::menu::Submenu<tauri::Wry>>>,
 }
 
-#[derive(Serialize)]
-struct Diag {
-    line: usize,
-    severity: String,
-    message: String,
-}
-
-/// Mirrored by `LoadedDocument` in ui/src/main.ts.
-#[derive(Serialize)]
-struct LoadedDocument {
-    path: String,
-    name: String,
-    format: Format,
-    text: String,
-    /// Pre-rendered HTML for formats converted in Rust (RST now, Markdown in M1).
-    html: Option<String>,
-    diagnostics: Vec<Diag>,
-    load_ms: f64,
-}
-
-fn load(path: &Path) -> Result<LoadedDocument, String> {
-    let t0 = Instant::now();
-    let shown = path.display();
-    let meta = std::fs::metadata(path).map_err(|e| format!("{shown}: {e}"))?;
-    if !meta.is_file() {
-        return Err(format!("{shown}: not a regular file"));
-    }
-    if meta.len() > MAX_DOCUMENT_BYTES {
-        return Err(format!("{shown}: file is larger than {} MiB", MAX_DOCUMENT_BYTES >> 20));
-    }
-    let bytes = std::fs::read(path).map_err(|e| format!("{shown}: {e}"))?;
-    let text = String::from_utf8_lossy(&bytes).into_owned();
-    let format = detect(path);
-    let (html, diagnostics) = match format {
-        Format::Rst => {
-            let (html, diags) = docview_rst::render(&text);
-            let diags = diags
-                .into_iter()
-                .map(|d| Diag { line: d.line, severity: format!("{:?}", d.severity), message: d.message })
-                .collect();
-            (Some(html), diags)
+impl AppState {
+    /// Smoke runs (scripts, CI) never write the user's settings.
+    fn save_settings(&self) {
+        if self.smoke {
+            return;
         }
-        _ => (None, Vec::new()),
-    };
-    Ok(LoadedDocument {
-        path: path.to_string_lossy().into_owned(),
-        name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-        format,
-        text,
-        html,
-        diagnostics,
-        load_ms: t0.elapsed().as_secs_f64() * 1000.0,
-    })
-}
-
-fn load_into(window: &WebviewWindow, path: &Path) -> Result<LoadedDocument, String> {
-    let doc = load(path)?;
-    let _ = window.set_title(&format!("{} — docview", doc.name));
-    Ok(doc)
-}
-
-/// Path given on the command line, resolved against the launch directory.
-struct InitialPath(Option<PathBuf>);
-
-#[tauri::command]
-async fn initial_document(
-    initial: State<'_, InitialPath>,
-    window: WebviewWindow,
-) -> Result<Option<LoadedDocument>, String> {
-    match &initial.0 {
-        Some(p) => load_into(&window, p).map(Some),
-        None => Ok(None),
+        let s = self.settings.lock().unwrap().clone();
+        if let Err(e) = s.save(&self.settings_path) {
+            eprintln!("settings: {}: {e}", self.settings_path.display());
+        }
     }
 }
 
-// M0: any path the UI sends is read. M1 replaces this with the sandboxed
-// doc:// protocol and an explicit "documents the user opened" allowlist.
+/// Payload of `doc:loaded`. Mirrored in ui/src/types.ts.
+#[derive(Clone, Serialize)]
+struct DocLoaded {
+    doc: LoadedDocument,
+    /// Element id to scroll to (from a `file.adoc#id` link).
+    fragment: Option<String>,
+    /// A live reload of the same file: keep the scroll position.
+    reload: bool,
+}
+
+/// Load `path`, make it current and send it to the frontend. Errors are also
+/// emitted as `doc:error` so the view can report them.
+pub fn open_document(app: &AppHandle, path: &Path, fragment: Option<String>, reload: bool) -> Result<(), String> {
+    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let state = app.state::<AppState>();
+    let doc = match document::load(&path) {
+        Ok(d) => d,
+        Err(e) => {
+            let _ = app.emit("doc:error", &e);
+            return Err(e);
+        }
+    };
+    if !reload {
+        let watcher = {
+            let app = app.clone();
+            let p = path.clone();
+            watch::watch_file(&path, move || reload_if_current(&app, &p))
+        };
+        let watcher = watcher.map_err(|e| eprintln!("watch {}: {e}", path.display())).ok();
+        *state.current.lock().unwrap() =
+            Some(Current { root: sandbox::document_root(&path), path: path.clone(), _watcher: watcher });
+        if !state.smoke {
+            state.settings.lock().unwrap().push_recent(&path);
+            state.save_settings();
+            menu::refresh_recent(app);
+        }
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_title(&format!("{} — docview", doc.name));
+    }
+    let _ = app.emit("doc:loaded", DocLoaded { doc, fragment, reload });
+    Ok(())
+}
+
+fn reload_if_current(app: &AppHandle, path: &Path) {
+    let is_current = app.state::<AppState>().current.lock().unwrap().as_ref().is_some_and(|c| c.path == path);
+    if is_current {
+        let _ = open_document(app, path, None, true);
+    }
+}
+
+pub fn reload_current(app: &AppHandle) {
+    let path = app.state::<AppState>().current.lock().unwrap().as_ref().map(|c| c.path.clone());
+    if let Some(p) = path {
+        let _ = open_document(app, &p, None, true);
+    }
+}
+
+pub fn open_dialog(app: AppHandle) {
+    let dir = app.state::<AppState>().current.lock().unwrap().as_ref().and_then(|c| c.path.parent().map(Path::to_path_buf));
+    let exts: Vec<&str> = Format::extensions().collect();
+    let mut dialog = app.dialog().file().add_filter("Documents", &exts);
+    if let Some(d) = dir {
+        dialog = dialog.set_directory(d);
+    }
+    dialog.pick_file(move |file| {
+        if let Some(path) = file.and_then(|f| f.into_path().ok()) {
+            let _ = open_document(&app, &path, None, false);
+        }
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Commands
+
+/// Sent once the frontend has registered its event listeners.
+#[derive(Serialize)]
+struct UiInit {
+    view: ViewSettings,
+    smoke: bool,
+}
+
 #[tauri::command]
-async fn open_document(path: String, window: WebviewWindow) -> Result<LoadedDocument, String> {
-    load_into(&window, Path::new(&path))
+fn ui_ready(app: AppHandle) -> UiInit {
+    let state = app.state::<AppState>();
+    if let Some(p) = state.initial.lock().unwrap().take() {
+        // Load after this command has returned, so view settings are applied first.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let _ = open_document(&app, &p, None, false);
+        });
+    }
+    UiInit { view: state.settings.lock().unwrap().view.clone(), smoke: state.smoke }
+}
+
+#[tauri::command]
+fn open_path(app: AppHandle, path: String) -> Result<(), String> {
+    open_document(&app, Path::new(&path), None, false)
+}
+
+#[tauri::command]
+fn show_open_dialog(app: AppHandle) {
+    open_dialog(app);
+}
+
+#[tauri::command]
+fn reload(app: AppHandle) {
+    reload_current(&app);
+}
+
+#[tauri::command]
+fn save_view(app: AppHandle, view: ViewSettings) {
+    let state = app.state::<AppState>();
+    state.settings.lock().unwrap().view = view.sanitized();
+    state.save_settings();
+}
+
+#[derive(Serialize)]
+#[serde(tag = "status", content = "message", rename_all = "lowercase")]
+enum LinkOutcome {
+    /// A local document; it arrives through `doc:loaded`.
+    Opened,
+    /// Handed to the system browser / mail client.
+    External,
+    Error(String),
+}
+
+/// A link the user clicked in the document (not `#fragment` links, which the
+/// frontend handles). Local documents open in the viewer; web and mail links
+/// go to the system; anything else is refused.
+#[tauri::command]
+fn open_link(app: AppHandle, href: String) -> LinkOutcome {
+    let lower = href.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:") {
+        return match app.opener().open_url(&href, None::<&str>) {
+            Ok(()) => LinkOutcome::External,
+            Err(e) => LinkOutcome::Error(format!("could not open {href}: {e}")),
+        };
+    }
+    let base = app.state::<AppState>().current.lock().unwrap().as_ref().and_then(|c| c.path.parent().map(Path::to_path_buf));
+    let Some(base) = base else { return LinkOutcome::Error("no document open".into()) };
+    let fragment = href.split_once('#').map(|(_, f)| sandbox::percent_decode(f)).filter(|f| !f.is_empty());
+    match sandbox::resolve(&base, &href) {
+        Ok(path) if Format::detect(&path).is_some() => match open_document(&app, &path, fragment, false) {
+            Ok(()) => LinkOutcome::Opened,
+            Err(e) => LinkOutcome::Error(e),
+        },
+        Ok(path) => LinkOutcome::Error(format!("not a document the viewer can show: {}", path.display())),
+        Err(e) => LinkOutcome::Error(e.to_string()),
+    }
 }
 
 /// Smoke-test mode (`DOCVIEW_SMOKE=1`): the frontend reports what it rendered
 /// and the app prints it as one JSON line and exits. Non-zero exit if
 /// conversion failed or any diagram failed. Used to check rendering inside the
 /// real webview (WebKitGTK/WKWebView/WebView2) from scripts and CI.
-#[derive(serde::Deserialize, Serialize)]
+#[derive(Deserialize, Serialize)]
 struct SmokeReport {
     name: String,
     format: String,
@@ -124,25 +213,24 @@ struct SmokeReport {
     total_ms: f64,
     diagrams: u32,
     diagrams_failed: u32,
+    images: u32,
+    images_failed: u32,
     messages: u32,
     text_chars: u32,
     user_agent: String,
 }
 
 #[tauri::command]
-fn smoke_enabled() -> bool {
-    std::env::var_os("DOCVIEW_SMOKE").is_some()
-}
-
-#[tauri::command]
-fn smoke_report(report: SmokeReport, app: tauri::AppHandle) {
-    if !smoke_enabled() {
+fn smoke_report(app: AppHandle, report: SmokeReport) {
+    if !app.state::<AppState>().smoke {
         return;
     }
-    let failed = !report.ok || report.diagrams_failed > 0;
+    let failed = !report.ok || report.diagrams_failed > 0 || report.images_failed > 0;
     println!("{}", serde_json::to_string(&report).unwrap_or_default());
     app.exit(i32::from(failed));
 }
+
+// ---------------------------------------------------------------------------
 
 fn initial_path() -> Option<PathBuf> {
     let arg = std::env::args_os().skip(1).find(|a| !a.to_string_lossy().starts_with('-'))?;
@@ -150,13 +238,63 @@ fn initial_path() -> Option<PathBuf> {
     Some(std::path::absolute(&p).unwrap_or(p))
 }
 
+/// The webview may only show the app itself. Everything a document links to
+/// goes through `open_link`; this catches anything that slips past it.
+fn navigation_allowed(url: &Url) -> bool {
+    let dev_server = cfg!(dev) && url.scheme() == "http" && url.host_str() == Some("localhost");
+    dev_server
+        || url.scheme() == "tauri"
+        || (matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost"))
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .register_asynchronous_uri_scheme_protocol("doc", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || responder.respond(protocol::serve(&app, &request)));
+        })
         .setup(|app| {
-            app.manage(InitialPath(initial_path()));
+            let settings_path = app.path().app_config_dir()?.join("settings.json");
+            let settings = Settings::load(&settings_path);
+            let recent = settings.recent.clone();
+            app.manage(AppState {
+                current: Mutex::new(None),
+                settings: Mutex::new(settings),
+                settings_path,
+                initial: Mutex::new(initial_path()),
+                smoke: std::env::var_os("DOCVIEW_SMOKE").is_some(),
+                recent_menu: Mutex::new(None),
+            });
+            let handle = app.handle();
+            let (menu_bar, recent_menu) = menu::build(handle, &recent)?;
+            handle.set_menu(menu_bar)?;
+            *handle.state::<AppState>().recent_menu.lock().unwrap() = Some(recent_menu);
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+                .title("docview")
+                .inner_size(1100.0, 820.0)
+                .min_inner_size(480.0, 320.0)
+                .on_navigation(|url| {
+                    let ok = navigation_allowed(url);
+                    if !ok {
+                        eprintln!("blocked navigation to {url}");
+                    }
+                    ok
+                })
+                .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![initial_document, open_document, smoke_enabled, smoke_report])
+        .on_menu_event(menu::handle)
+        .invoke_handler(tauri::generate_handler![
+            ui_ready,
+            open_path,
+            show_open_dialog,
+            reload,
+            save_view,
+            open_link,
+            smoke_report
+        ])
         .run(tauri::generate_context!())
         .expect("error while running docview");
 }
@@ -166,22 +304,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detects_formats_case_insensitively() {
-        assert_eq!(detect(Path::new("a/B.ADOC")), Format::Asciidoc);
-        assert_eq!(detect(Path::new("x.rst")), Format::Rst);
-        assert_eq!(detect(Path::new("README.md")), Format::Markdown);
-        assert_eq!(detect(Path::new("Makefile")), Format::Unknown);
-    }
-
-    #[test]
-    fn rst_is_rendered_in_rust() {
-        let dir = std::env::temp_dir().join(format!("docview-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let f = dir.join("t.rst");
-        std::fs::write(&f, "Title\n=====\n\nHello.\n").unwrap();
-        let doc = load(&f).unwrap();
-        assert_eq!(doc.format, Format::Rst);
-        assert!(doc.html.unwrap().contains("<h1>Title</h1>"));
-        std::fs::remove_dir_all(dir).unwrap();
+    fn navigation_is_limited_to_the_app() {
+        assert!(navigation_allowed(&Url::parse("tauri://localhost/index.html").unwrap()));
+        assert!(navigation_allowed(&Url::parse("http://tauri.localhost/").unwrap()));
+        assert!(!navigation_allowed(&Url::parse("https://example.com/").unwrap()));
+        assert!(!navigation_allowed(&Url::parse("file:///etc/passwd").unwrap()));
+        assert!(!navigation_allowed(&Url::parse("doc://localhost/x.png").unwrap()));
     }
 }

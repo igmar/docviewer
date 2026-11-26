@@ -4,16 +4,25 @@ Read-only desktop viewer for AsciiDoc, reStructuredText and Markdown, with
 embedded diagrams (WaveDrom first). Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
-Status: **M0 done** (Linux verified; macOS/Windows via CI). AsciiDoc + WaveDrom and an RST skeleton
-(sections, paragraphs, transitions, grid tables) render. Markdown arrives in M1.
+Status: **M1 done** (Linux). Markdown (GitHub-flavoured), AsciiDoc + WaveDrom and an RST
+skeleton render. The app has open/recent/reload, live reload on save, an outline sidebar,
+light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are paused.
+
+| Keys | Action |
+|------|--------|
+| Ctrl+O / Ctrl+R / Ctrl+Q | Open, Reload, Quit |
+| Ctrl+B | Toggle the outline |
+| Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel | Zoom |
+| View → Theme | System / Light / Dark |
 
 ## Layout
 
 | Path | What |
 |------|------|
+| `crates/core` | Format detection, Markdown (comrak + ammonia), the `doc://` sandbox |
 | `crates/rst` | RST parser + HTML writer (pure Rust, no GUI deps) |
-| `crates/app` | Tauri v2 shell: window, CLI argument, drag-drop, file loading |
-| `ui/` | TypeScript + Vite frontend: asciidoctor.js worker, diagram pipeline |
+| `crates/app` | Tauri v2 shell: menu, open/recent, live reload, `doc://` protocol, link routing |
+| `ui/` | TypeScript + Vite frontend: asciidoctor.js worker, diagrams, outline, view settings |
 | `tests/corpus` | Sample documents per feature |
 
 ## Prerequisites
@@ -41,9 +50,11 @@ cd ui && TAURI_APP_PATH=../crates/app npx tauri build --no-bundle
 ../target/release/docview ../tests/corpus/basic.rst
 ```
 
-Frontend only, in a browser (AsciiDoc + diagrams, no RST):
-`npm --prefix ui run dev`, then open
-`http://localhost:5173/?doc=/absolute/path/to/file.adoc`.
+Frontend only, in a browser, with the Tauri IPC mocked (`window.__vw` exposes the view
+and the recorded IPC calls): `npm --prefix ui run dev`, then open
+`http://localhost:5173/?doc=/absolute/path/to/file.adoc`, or for Markdown
+`?html=/abs/out.html&format=markdown` with HTML from
+`cargo run -p docview-core --example md2html FILE.md > out.html`.
 
 ## Tests
 

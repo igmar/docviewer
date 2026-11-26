@@ -48,6 +48,15 @@ function svgImage(svg: string, kind: string): HTMLImageElement {
   const img = document.createElement('img');
   img.alt = `${kind} diagram`;
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  // Intrinsic size up front keeps the layout stable while images decode,
+  // so restoring the scroll position after a reload lands in the right place.
+  const head = svg.slice(0, svg.indexOf('>'));
+  const w = /\swidth="([\d.]+)"/.exec(head)?.[1];
+  const h = /\sheight="([\d.]+)"/.exec(head)?.[1];
+  if (w && h) {
+    img.width = Math.round(Number(w));
+    img.height = Math.round(Number(h));
+  }
   return img;
 }
 

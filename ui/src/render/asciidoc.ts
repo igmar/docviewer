@@ -67,7 +67,13 @@ async function convertOne(text: string, docName: string): Promise<AdocResult> {
       safe: 'secure',
       standalone: false,
       extension_registry: registry,
-      attributes: { showtitle: '', 'source-highlighter': 'none', docname: docName.replace(/\.[^.]+$/, '') },
+      attributes: {
+        showtitle: '',
+        'source-highlighter': 'none',
+        docname: docName.replace(/\.[^.]+$/, ''),
+        // Cross-document xrefs keep pointing at .adoc files, which the viewer opens.
+        relfilesuffix: '.adoc',
+      },
     })) as string;
   } finally {
     LoggerManager.setLogger(previous);

@@ -252,6 +252,37 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | *Linux is the main target.* macOS and Windows builds are paused until the user clears them. The CI steps for both stay in place, and only the matrix is Linux-only. Until then, M5's dmg/msi packaging and signing are out of scope. The window opened scrolled partway down instead of at the top; investigate in M1 together with scroll keeping.
 |===
 
+== 6b. M1 results (2026-11-26)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Markdown
+| `crates/core`: comrak 1.2 (GFM tables, task lists, strikethrough, autolinks, footnotes, alerts, definition lists, `$math$` kept as source until M2) followed by ammonia. Fenced `wavedrom` blocks feed the shared diagram pipeline. Front matter renders as a collapsed block. Raw HTML is sanitized: script, event handlers, `javascript:` URLs, iframes and non-checkbox inputs are removed. All 7 Markdown files in `~/projects/newmsx-handover/` render.
+
+| Sandbox and images
+| `doc://` serves only image types, resolved against the document's directory and confined to its root (the git work tree, otherwise the document's folder). Symlinks that escape the root are refused. Remote images are not fetched and show a placeholder.
+
+| Shell
+| Native menu (File: Open, Open Recent, Reload, Quit; View: Outline, Zoom, Theme), drag-drop and the CLI argument. Recent files and view settings live in `~/.config/dev.docview.viewer/settings.json`, which smoke runs never write. A navigation guard keeps the webview on the app.
+
+| Live reload
+| notify 9 watches the document's directory (so rename-on-save editors are caught), debounced to 150 ms. The scroll position is kept, and diagram images get their size up front so the layout doesn't shift on reload.
+
+| Links
+| `#fragment` links scroll in place. Local `.md`, `.rst` and `.adoc` files open in the viewer, including `file.adoc#id`. AsciiDoc xrefs keep `.adoc` (`relfilesuffix`). http(s) and mailto links open in the system apps. Anything else is refused with a status message.
+
+| Outline, theme, zoom
+| The outline is built from the rendered headings and tracks the current section. It replaces asciidoctor's embedded TOC while shown. Themes are system/light/dark via CSS tokens. Zoom applies CSS `zoom` to the document only, from 50% to 300%.
+
+| Testing
+| 34 Rust tests (sandbox escapes, sanitizer, settings, the watcher with rename-replace, navigation guard). Smoke tests in WebKitGTK cover all three formats plus the expected-failure samples. Frontend behaviour (outline, links, view) was checked in the IPC-mocked browser preview. Live reload was checked with a screenshot of the real window.
+
+| Deferred
+| WebDriver end-to-end tests go to M5: Fedora ships `WebKitWebDriver` only for the GTK 4 WebKit. Find-in-page also stays in M5, as planned.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.

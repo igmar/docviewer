@@ -1,29 +1,66 @@
+/* Theme tokens. Light is the default; dark applies when the system asks for
+   it (unless the user picked light), or when the user picked dark. */
 :root {
   --bg: #ffffff;
   --fg: #1d1d1f;
   --muted: #6b6b70;
   --border: #d9d9de;
+  --panel: #f6f6f8;
   --code-bg: #f4f4f6;
   --accent: #2156a5;
+  --accent-bg: #e6eefb;
   --warn-bg: #fff4d6;
   --err-bg: #fde7e7;
   --err-fg: #8a1c1c;
-  color-scheme: light dark;
+  --note: #2f6fd1;
+  --tip: #1f8a4c;
+  --important: #8250df;
+  --warning: #b7791f;
+  --caution: #cf222e;
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #1b1c1f;
     --fg: #e6e6e9;
     --muted: #9a9aa2;
     --border: #3a3b40;
-    --code-bg: #25262a;
+    --panel: #222327;
+    --code-bg: #26272b;
     --accent: #7aa7ff;
+    --accent-bg: #253553;
     --warn-bg: #3a3220;
     --err-bg: #3d2224;
     --err-fg: #ffb3b3;
+    --note: #6ea0ff;
+    --tip: #4cc38a;
+    --important: #b392f0;
+    --warning: #e3b341;
+    --caution: #ff7b72;
+    color-scheme: dark;
   }
 }
+:root[data-theme='dark'] {
+  --bg: #1b1c1f;
+  --fg: #e6e6e9;
+  --muted: #9a9aa2;
+  --border: #3a3b40;
+  --panel: #222327;
+  --code-bg: #26272b;
+  --accent: #7aa7ff;
+  --accent-bg: #253553;
+  --warn-bg: #3a3220;
+  --err-bg: #3d2224;
+  --err-fg: #ffb3b3;
+  --note: #6ea0ff;
+  --tip: #4cc38a;
+  --important: #b392f0;
+  --warning: #e3b341;
+  --caution: #ff7b72;
+  color-scheme: dark;
+}
 
+/* --- App frame ------------------------------------------------------------ */
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
@@ -32,43 +69,103 @@ body {
   display: flex;
   flex-direction: column;
 }
-#content { flex: 1; overflow: auto; padding: 24px 32px 48px; }
-#content > * { max-width: 60rem; margin-left: auto; margin-right: auto; }
-#status {
+#vw-app { flex: 1; min-height: 0; display: flex; }
+#vw-outline {
   flex: none;
+  width: 260px;
+  overflow: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.35;
+  padding: 12px 0;
+}
+.vw-no-outline #vw-outline, #vw-outline.vw-empty-outline { display: none; }
+#vw-outline ul { list-style: none; margin: 0; padding: 0; }
+#vw-outline li { padding-left: calc(12px + var(--depth, 0) * 12px); padding-right: 10px; }
+#vw-outline a {
+  display: block;
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: var(--fg);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#vw-outline a:hover { background: var(--border); }
+#vw-outline a.vw-active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+#vw-content { flex: 1; min-width: 0; overflow: auto; overflow-anchor: none; padding: 24px 32px 48px; }
+#vw-doc { max-width: 60rem; margin: 0 auto; }
+#vw-status {
+  flex: none;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
   font-size: 12px;
   color: var(--muted);
   border-top: 1px solid var(--border);
   padding: 4px 12px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+#vw-status > span { overflow: hidden; text-overflow: ellipsis; }
+#vw-status-notice { color: var(--fg); }
+.vw-empty { color: var(--muted); text-align: center; margin-top: 30vh; }
+kbd {
+  font: 12px ui-monospace, monospace;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  background: var(--panel);
 }
 
+/* --- Document typography (shared by all formats) ---------------------------- */
 a { color: var(--accent); }
-h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.4em 0 0.5em; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.4em 0 0.5em; scroll-margin-top: 12px; }
+#vw-doc > :first-child, #vw-doc > :first-child > :first-child { margin-top: 0; }
 pre, code { font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
 pre { background: var(--code-bg); padding: 10px 12px; border-radius: 6px; overflow: auto; }
 :not(pre) > code { background: var(--code-bg); padding: 0 4px; border-radius: 4px; }
+pre code { background: none; padding: 0; }
+blockquote { margin: 1em 0; padding: 0 1em; border-left: 3px solid var(--border); color: var(--muted); }
 table { border-collapse: collapse; margin: 1em 0; }
 th, td { border: 1px solid var(--border); padding: 4px 8px; vertical-align: top; text-align: left; }
-td > p:first-child, th > p:first-child, td > .paragraph:first-child > p { margin-top: 0; }
+td > p:first-child, th > p:first-child { margin-top: 0; }
 td > p:last-child, th > p:last-child { margin-bottom: 0; }
+img { max-width: 100%; height: auto; }
+hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
 .title { font-style: italic; color: var(--muted); margin: 0.6em 0 0.3em; }
 
-/* Minimal asciidoctor structure until M2 brings the full stylesheet. */
+/* Markdown (comrak) */
+a.anchor { display: none; }
+.markdown-alert { border-left: 4px solid var(--alert, var(--border)); padding: 2px 14px; margin: 1em 0; }
+.markdown-alert-title { font-weight: 600; color: var(--alert); margin: 6px 0; }
+.markdown-alert-note { --alert: var(--note); }
+.markdown-alert-tip { --alert: var(--tip); }
+.markdown-alert-important { --alert: var(--important); }
+.markdown-alert-warning { --alert: var(--warning); }
+.markdown-alert-caution { --alert: var(--caution); }
+ul > li:has(> input[type='checkbox']) { list-style: none; margin-left: -1.3em; }
+.footnotes { font-size: 0.9em; color: var(--muted); border-top: 1px solid var(--border); margin-top: 2em; }
+.vw-frontmatter { font-size: 0.9em; color: var(--muted); margin-bottom: 1em; }
+.vw-frontmatter summary { cursor: pointer; }
+
+/* AsciiDoc (asciidoctor) — minimal until M2 brings the full stylesheet. */
+.admonitionblock > table { border: none; }
 .admonitionblock td.icon { font-weight: 600; text-transform: uppercase; font-size: 0.8em; color: var(--muted); border: none; }
 .admonitionblock td.content { border: none; border-left: 3px solid var(--border); }
 #toc ul { list-style: none; padding-left: 1.2em; }
+/* The outline sidebar replaces asciidoctor's embedded TOC while it is shown. */
+body:not(.vw-no-outline) #vw-app:has(#vw-outline:not(.vw-empty-outline)) #vw-doc #toc { display: none; }
 
-/* Diagrams: WaveDrom skins assume a light background. */
+/* --- Diagrams, images, viewer notices --------------------------------------- */
 .vw-diagram { overflow-x: auto; }
 .vw-diagram.vw-rendered { border-radius: 6px; padding: 8px; display: inline-block; max-width: 100%; box-sizing: border-box; }
 .vw-diagram.vw-light { background: #fff; }
 .vw-diagram.vw-dark { background: #1b1c1f; }
 .vw-diagram img { display: block; max-width: 100%; height: auto; }
 .vw-diagram:not(.vw-rendered):not(.vw-failed) { white-space: pre; font-family: monospace; color: var(--muted); }
-
 .vw-badge {
   display: inline-block;
   font-size: 12px;
@@ -80,4 +177,12 @@ td > p:last-child, th > p:last-child { margin-bottom: 0; }
 .vw-diagram-error { background: var(--err-bg); color: var(--err-fg); padding: 8px; border-radius: 6px; white-space: pre-wrap; }
 .vw-diagram-error .vw-badge { background: transparent; padding: 0; font-weight: 600; }
 .vw-unsupported pre { border-left: 3px solid #d4a72c; }
-.vw-empty { color: var(--muted); text-align: center; margin-top: 30vh; }
+.vw-broken-image { min-width: 2em; min-height: 1.5em; outline: 1px dashed var(--caution); }
+.vw-remote-image {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+}

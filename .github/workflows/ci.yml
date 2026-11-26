@@ -77,11 +77,13 @@ jobs:
           # bus, WebKitGTK waits ~30 s for a D-Bus timeout on every launch.
           run() { if [ "$RUNNER_OS" = Linux ]; then dbus-run-session -- xvfb-run -a $to "$@"; else $to "$@"; fi; }
           bin=target/release/docview; [ "$RUNNER_OS" = Windows ] && bin=target/release/docview.exe
-          for f in tests/corpus/wavedrom.adoc tests/corpus/basic.rst; do
+          for f in tests/corpus/wavedrom.adoc tests/corpus/basic.rst tests/corpus/gfm.md; do
             DOCVIEW_SMOKE=1 run "$bin" "$f"
           done
-          # Must exit non-zero: it contains a deliberately broken diagram.
-          if DOCVIEW_SMOKE=1 run "$bin" tests/corpus/wavedrom-errors.adoc; then exit 1; fi
+          # Must exit non-zero: a deliberately broken diagram / missing image.
+          for f in tests/corpus/wavedrom-errors.adoc tests/corpus/missing-image.md; do
+            if DOCVIEW_SMOKE=1 run "$bin" "$f"; then echo "expected $f to fail"; exit 1; fi
+          done
 
       - name: Report binary size
         shell: bash

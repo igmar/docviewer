@@ -1,0 +1,50 @@
+// Mirrors of the Rust payloads (crates/app/src/{main,document,settings}.rs).
+
+export type Format = 'asciidoc' | 'rst' | 'markdown';
+
+export interface Diagnostic {
+  line: number;
+  severity: string;
+  message: string;
+}
+
+export interface LoadedDocument {
+  path: string;
+  name: string;
+  format: Format;
+  text: string;
+  /** Sanitized HTML for formats converted in Rust (RST, Markdown). */
+  html: string | null;
+  diagnostics: Diagnostic[];
+  load_ms: number;
+}
+
+export interface DocLoaded {
+  doc: LoadedDocument;
+  fragment: string | null;
+  reload: boolean;
+}
+
+export type Theme = 'system' | 'light' | 'dark';
+
+export interface ViewSettings {
+  theme: Theme;
+  zoom: number;
+  outline: boolean;
+}
+
+export interface UiInit {
+  view: ViewSettings;
+  smoke: boolean;
+}
+
+export type LinkOutcome =
+  | { status: 'opened' }
+  | { status: 'external' }
+  | { status: 'error'; message: string };
+
+export interface Message {
+  severity: string;
+  text: string;
+  line?: number;
+}
