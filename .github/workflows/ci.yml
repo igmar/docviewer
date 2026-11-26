@@ -26,7 +26,7 @@ jobs:
       # The Tauri CLI runs from ui/ and finds the app crate through this.
       TAURI_APP_PATH: ../crates/app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Linux system libraries (WebKitGTK)
         if: runner.os == 'Linux'
@@ -34,7 +34,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -73,7 +73,9 @@ jobs:
         run: |
           # macOS has no `timeout`; the job timeout is the backstop there.
           to="timeout 60"; command -v timeout >/dev/null || to=""
-          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a $to "$@"; else $to "$@"; fi; }
+          # Linux: a virtual X display plus a private session bus. Without the
+          # bus, WebKitGTK waits ~30 s for a D-Bus timeout on every launch.
+          run() { if [ "$RUNNER_OS" = Linux ]; then dbus-run-session -- xvfb-run -a $to "$@"; else $to "$@"; fi; }
           bin=target/release/docview; [ "$RUNNER_OS" = Windows ] && bin=target/release/docview.exe
           for f in tests/corpus/wavedrom.adoc tests/corpus/basic.rst; do
             DOCVIEW_SMOKE=1 run "$bin" "$f"
@@ -85,7 +87,7 @@ jobs:
         shell: bash
         run: ls -l target/release/docview target/release/docview.exe 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: docview-${{ matrix.os }}
           path: |
