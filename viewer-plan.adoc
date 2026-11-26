@@ -1,0 +1,275 @@
+= Doc Viewer: plan (v1)
+:toc: left
+:toclevels: 2
+:icons: font
+
+A read-only desktop viewer for Markdown, reStructuredText and AsciiDoc, including the diagrams and math that are usually embedded in them.
+It runs on Linux, macOS and Windows. It does no editing and no saving. Printing is planned for v2.
+
+== 1. Goals and non-goals
+
+.v1 goals
+* Open and render `.md`/`.markdown`, `.rst`/`.rest`, `.adoc`/`.asciidoc`/`.asc`.
+* Render AsciiDoc with high fidelity: includes, attributes, TOC, admonitions, tables, xrefs, callouts and conditionals.
+* Render embedded diagrams. *WaveDrom is required.* Section 4 lists the other formats.
+* Render math (`stem`, `latexmath`, `asciimath`, `.. math::`, `$...$`).
+* Highlight source code syntax.
+* Work fully offline. Documents are treated as untrusted input.
+* Reload the view automatically when the file on disk changes, keeping the scroll position. Your docs are edited by agents and tools all day.
+* Offer a TOC/outline sidebar, find-in-page, zoom, light/dark themes, a recent-files list, drag-and-drop, `viewer FILE` from the CLI and OS file associations.
+
+.Non-goals (v1)
+* Editing or saving. The app never writes to documents.
+* Printing and PDF export (v2).
+* Sphinx project builds (cross-document `toctree`, `intersphinx`). Each `.rst` file is rendered on its own.
+* Diagram formats that need Java, Go or a network service, unless you opt in (section 4, tier C).
+
+== 2. Architecture
+
+[source]
+----
+┌──────────────────────── Tauri v2 app (Rust) ────────────────────────┐
+│ core crate (no GUI, unit-tested)                                    │
+│   format detect · Markdown→HTML (comrak) · HTML sanitize (ammonia)  │
+│   path sandbox · include pre-resolution · file watch (notify)       │
+│   RST→HTML (own parser, crates/rst)                                 │
+│   native diagram backends: svgbob, pikchr                           │
+│ app crate                                                           │
+│   window/menus · CLI args · recent files · file associations        │
+│   custom protocol  doc://  → serves files ONLY under the doc root   │
+└──────────────┬──────────────────────────────────────────────────────┘
+               │ IPC (invoke/events)
+┌──────────────▼──────────── Webview (system) ────────────────────────┐
+│ render worker (Web Worker)                                          │
+│   AsciiDoc → asciidoctor.js + our block extensions                  │
+│ main thread: post-process pass over <div class="vw-diagram">        │
+│   wavedrom · mermaid · graphviz(viz.js wasm) · vega-lite · …        │
+│   MathJax 3 (TeX + AsciiMath) · highlight.js                        │
+│ UI: outline sidebar · find bar · theme · zoom                       │
+└─────────────────────────────────────────────────────────────────────┘
+----
+
+=== Key decisions
+
+[cols="1,2,3",options="header"]
+|===
+| Concern | Choice | Why
+
+| Shell / UI
+| *Tauri v2*. The frontend is plain TypeScript and Vite, with no framework.
+| Rendered docs are HTML and SVG, so a webview is the only sensible surface. egui or iced would mean writing an HTML/SVG layout engine. Tauri uses the system webview (WebKitGTK, WKWebView, WebView2), so binaries stay small. It ships bundlers for deb, rpm, AppImage, dmg and msi. Webview printing comes almost for free in v2.
+
+| Markdown
+| *comrak* (GFM: tables, task lists, footnotes, strikethrough, autolinks, front matter, math) in Rust, then *ammonia* sanitizing.
+| Native, fast and CommonMark-compliant.
+
+| AsciiDoc
+| *asciidoctor.js* (pinned, vendored), running in a Web Worker.
+| No Rust AsciiDoc implementation is near complete. asciidoctor.js is the real Asciidoctor (Ruby compiled to JS by Opal), the same engine the VS Code AsciiDoc extension uses. Diagram blocks are handled by our own block extensions, which emit placeholder divs. Asciidoctor Diagram itself is not used because it shells out to external tools.
+
+| RST
+| *Our own Rust parser* (`crates/rst`): source → document tree → HTML, covering the subset defined in section 3a.
+| No Rust RST crate is usable (`rust-rst` is incomplete and unmaintained). A native parser adds no runtime, opens instantly and keeps all of RST rendering testable in plain `cargo test`. The cost is lower fidelity than docutils on rarely used syntax. Anything unsupported renders as a literal block with an "unsupported" badge rather than failing.
+
+| Diagrams
+| One pipeline. Every converter emits `<div class="vw-diagram" data-kind="wavedrom">…source…</div>`. One registry maps each kind to a JS or Rust backend.
+| Adding a format means one registry entry plus one extension per markup language. Each format behaves the same in md, rst and adoc.
+
+| Math
+| MathJax 3, with TeX and AsciiMath input and SVG output.
+| AsciiDoc `asciimath` needs AsciiMath input, which KaTeX lacks.
+
+| Highlighting
+| highlight.js, run client-side.
+| One highlighter for all three formats, and asciidoctor.js already supports it.
+
+| Includes
+| AsciiDoc: the worker fetches includes over `doc://`, and Rust enforces the sandbox. RST: the parser resolves `.. include::` itself through the same sandboxed resolver, with a depth limit and cycle detection.
+| No file access is allowed outside the document's root directory.
+|===
+
+=== Security model (documents are untrusted)
+
+* Strict CSP: no network (`connect-src doc: ipc:`), no inline script from document content, no `eval` except in the render worker (Opal needs `new Function`).
+* asciidoctor.js runs in `safe` mode. Passthrough `<script>` is removed by the sanitize pass.
+* Markdown raw HTML goes through ammonia's allowlist.
+* Mermaid runs with `securityLevel: 'strict'`.
+* `doc://` canonicalizes paths and refuses anything outside the root. Symlinks that escape the root are refused.
+* External `http(s)` links open in the system browser and are never loaded in the view. Remote images are blocked by default, with a per-document "load remote images" toggle.
+* Links to other local `.md`, `.rst` or `.adoc` files open in the viewer.
+
+== 3. Format feature matrix (v1)
+
+[cols="2,1,1,1",options="header"]
+|===
+| Feature | Markdown | RST | AsciiDoc
+| Headings / TOC outline | ✔ | ✔ | ✔
+| Tables | GFM | grid/simple/csv/list-table | full (spans, formats)
+| Admonitions | GFM alerts `> [!NOTE]` | `.. note::` etc. | `NOTE:` / `[WARNING]`
+| Code + highlighting | fenced | `code-block`, `::` | `[source,lang]`, callouts
+| Math | `$…$`, `$$…$$`, ```` ```math ```` | `.. math::`, `:math:` | `stem`, `latexmath`, `asciimath`
+| Images (relative, SVG) | ✔ | `image`, `figure` | `image::`, `image:`
+| Includes | – | `.. include::` | `include::` with tags/lines/leveloffset
+| Footnotes / citations | ✔ | ✔ | ✔
+| Cross refs | anchors | `:ref:`-like labels in the same file | `<<xref>>`, `xref:file.adoc[]`
+| Front matter | YAML/TOML, hidden or shown as a table | field lists / docinfo | header attributes
+| Diagrams (section 4) | fenced ```` ```wavedrom ```` | `.. wavedrom::` | `[wavedrom]` / `wavedrom::file[]`
+|===
+
+== 3a. RST parser scope (`crates/rst`)
+
+The parser follows the docutils spec (_reStructuredText Markup Specification_) in two passes. The block pass is indentation-driven and runs a state machine per line. The inline pass handles emphasis, roles, references and substitutions, using the spec's inline markup recognition rules (start/end-string context). The output is a typed document tree. An HTML writer and a TOC extractor walk the tree.
+
+.Supported in v1
+* *Structure*: sections (any adornment style, with level inferred by order of first appearance, as docutils does), transitions, a document title/subtitle from lone top sections, and a docinfo field list.
+* *Body*: paragraphs, bullet, enumerated (all styles plus `#.` auto) and definition lists, field lists, option lists, literal blocks (`::` expanded and quoted), line blocks, block quotes with attribution, doctest blocks, comments.
+* *Tables*: grid tables (with row/column spans), simple tables, and the `csv-table` and `list-table` directives.
+* *Inline*: `*em*`, `**strong**`, ` ``literal`` `, interpreted text and roles (`:code:`, `:math:`, `:sub:`, `:sup:`, `:abbr:`, plus `:ref:`, `:doc:`, `:term:` resolved within the file, or as plain text when unresolvable), hyperlinks (named, anonymous `__`, embedded `<url>`, standalone URLs), internal targets, footnotes (numbered, auto `[#]`, symbol `[*]`), citations, and substitutions (`|name|` with `replace`, `image`, `unicode`, `date`).
+* *Directives*: `note`/`tip`/`warning`/`danger`/`caution`/`attention`/`error`/`hint`/`important`/`admonition`, `image`, `figure`, `code`/`code-block`/`sourcecode` (with `:linenos:`, `:emphasize-lines:`, `:caption:`), `literalinclude`, `include`, `math`, `contents` (local TOC), `sectnum`, `topic`, `sidebar`, `rubric`, `epigraph`/`highlights`/`pull-quote`, `container`, `class`, `role` (custom roles), `default-role`, `raw` (`html` only, sanitized), `meta` (ignored), `only` (rendered without condition evaluation, with a badge), `toctree` (shown as a link list to the files), `versionadded`/`versionchanged`/`deprecated`, `glossary`.
+* *Diagram directives* mapping to the shared registry: `wavedrom`, `mermaid`, `graphviz`/`digraph`/`graph`, `bytefield`, `vega`/`vegalite`, `svgbob`, `pikchr`, `nomnoml`, plus `kroki` and `plantuml` for Tier C.
+* *Diagnostics*: docutils-style system messages (line number and severity) collected and shown in a collapsible problems panel, never inline noise.
+
+.Not supported in v1 (rendered as literal + badge)
+* Sphinx domains (`.. py:function::` and so on) render as a definition-list fallback, not as full API docs.
+* `autodoc`, `automodule` and other directives that need to execute code.
+* Custom directives from arbitrary Sphinx extensions.
+
+.Approach
+* A line-based block parser over `&str` with spans kept for every node, so errors and the future source view can point at lines.
+* Each directive is a small trait object (`DirectiveHandler`) in a registry. Adding one doesn't touch the parser core.
+* Fuzzed with `cargo-fuzz` (no panics, bounded time on pathological nesting), and tested against the docutils functional test inputs, comparing normalized HTML structure with `rst2html`/`pandoc` output.
+
+== 4. Embedded diagram and data formats
+
+These are the formats commonly embedded in AsciiDoc (Asciidoctor Diagram / Kroki names) and in RST (sphinxcontrib-* directives).
+The same names work as fenced code languages in Markdown.
+
+=== Tier A: v1, bundled, offline
+
+[cols="1,2,2",options="header"]
+|===
+| Kind | Backend | Notes
+| *wavedrom* | wavedrom JS + skins | Timing diagrams, *bitfield/register* (`reg`) and schematic (`assign`). Matches `sphinxcontrib-wavedrom` and the asciidoctor `[wavedrom]` block.
+| mermaid | mermaid JS | Flowcharts, sequence, state, class, gantt, ER. The most common diagram format in Markdown.
+| graphviz (`dot`) | @viz-js/viz (wasm) | The Sphinx `.. graphviz::` / `.. digraph::` directives map here too.
+| svgbob | `svgbob` crate (Rust) | ASCII art → SVG. Also the approximate stand-in for `ditaa` (labelled as approximate).
+| pikchr | `pikchr` crate (Rust/C) | PIC-style diagrams.
+| vega / vegalite | vega-embed JS | Data charts.
+| bytefield | bytefield-svg JS | Packet and register layouts, useful for hardware docs.
+| nomnoml | nomnoml JS | Lightweight UML.
+| math | MathJax 3 | See above.
+| csv/tsv tables | native in each converter | RST `csv-table`, AsciiDoc `format=csv`.
+|===
+
+=== Tier B: v1.x, bundled, lower priority
+
+* `smcat` (state machine cat, JS), `wireviz`-style cable diagrams (rendered as plain graphviz output only), `abc` music (abcjs), `dbml` (via dbml→dot).
+* `symbolator` (HDL component symbols). It is Python-only, so it would need a port or an opt-in external tool. Only worth doing if you use it.
+
+=== Tier C: opt-in only (off by default), needing an external tool or service
+
+`plantuml`, `ditaa` (exact), `d2`, `structurizr`, `tikz`, `blockdiag`/`seqdiag`/`nwdiag`/`actdiag`, `erd`, `gnuplot`, `lilypond`, `umlet`, `bpmn`, `excalidraw`.
+There are two opt-in backends: *local tool* (run `plantuml`, `d2`, `dot` and so on from PATH, with a timeout and no shell) and *Kroki URL* (point at a self-hosted Kroki).
+Until one is enabled, these blocks render as the source with a "renderer not enabled" badge, never as an error.
+These backends are planned for v1.x, after core v1.
+
+== 5. Project layout
+
+[source]
+----
+viewer/
+  Cargo.toml                 # workspace
+  crates/core/               # pure Rust: detect, markdown, sanitize, sandbox, includes, watch, svgbob/pikchr
+  crates/rst/                # RST parser + HTML writer (no deps on Tauri; fuzz/ target inside)
+  crates/app/                # tauri v2 app (src-tauri), protocol, IPC, menus, CLI
+  ui/                        # TS + Vite; vendored, version-pinned JS (no CDN at runtime)
+    src/render/{asciidoc,rst,markdown}.ts
+    src/diagrams/registry.ts + one file per kind
+    vendor/                  # asciidoctor.js, wavedrom, mermaid, viz, mathjax, hljs
+  tests/corpus/              # sample docs per feature + golden outputs
+  .github/workflows/         # build + test matrix: ubuntu, macos, windows
+----
+
+== 6. Milestones
+
+[cols="1,4,2",options="header"]
+|===
+| # | Deliverable | Exit criterion
+
+| M0 Spikes (≈3 d)
+| Tauri v2 hello-window on all 3 OS in CI. asciidoctor.js in a worker. WaveDrom SVG in WebKitGTK. RST parser skeleton: sections, paragraphs and one grid table through to HTML.
+| Each spike has numbers written down (render time for the largest local `.adoc`, binary size).
+
+| M1 Shell + Markdown (≈1 wk)
+| Open (dialog, CLI, drag-drop), recent files, `doc://` sandbox, live reload with scroll keep, outline, theme, zoom, link routing, comrak+ammonia.
+| Real `.md` files (for example `fmpac-handoff.md`) render correctly.
+
+| M2 AsciiDoc (≈1.5 wk)
+| asciidoctor.js worker, includes over `doc://`, images, attributes, TOC, xref across files, stem, highlighting, `[wavedrom]` block and `wavedrom::` block macro.
+| All ~300 `.adoc` files in `newmsx-handover/` render without converter errors. The structural diff against the local Ruby `asciidoctor` output is clean on the corpus.
+
+| M3a RST block parser (≈1.5 wk)
+| Sections, lists, literal/line/quote blocks, field/option lists, grid and simple tables, comments, targets, directive framework, admonitions, `code-block`, `image`/`figure`, `include`.
+| Block-level docutils functional tests pass the structural diff.
+
+| M3b RST inline + rest (≈1.5 wk)
+| Inline markup and roles, all hyperlink forms, footnotes/citations, substitutions, `csv-table`/`list-table`, `contents`, `math`, diagram directives, the problems panel, the fuzz target in CI.
+| The docutils functional test inputs and a sample of real-world Sphinx docs (Linux kernel `Documentation/`, Python docs pages) render with no panics. Their structure matches `rst2html` apart from the documented exclusions.
+
+| M4 Diagram pack (≈1 wk)
+| Tier A complete in all 3 formats. Per-diagram error boxes show the message and the source.
+| One corpus file per kind × format renders, with a snapshot of the SVG output.
+
+| M5 Polish + release (≈1 wk)
+| Find-in-page, file associations, packaging (AppImage/deb/rpm, signed + notarized dmg, signed msi), crash-free large-file test (5 MB adoc), about box with licenses.
+| Installers from CI install and open a doc on all 3 OS.
+|===
+
+Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend on M0 and can run in parallel with M1/M2 if a second engineer is available.
+
+== 6a. M0 results (2026-11-26)
+
+[cols="1,3",options="header"]
+|===
+| Spike | Result
+
+| asciidoctor.js
+| v4.3.0 is a native ESM port: *no Opal, no `eval`*, so the strict CSP holds (`script-src 'self'`, no `unsafe-eval`). Its API is async: `convert()` returns a Promise, and block processors must be `async` (`await reader.read()`). The worker bundle is 374 KB minified.
+
+| Corpus
+| All 250 `.adoc` files in `newmsx-handover/` convert with *0 failures*, in 8–13 ms per file on average (Node). The largest is `vdp-hw-run-v9958.adoc` (105 KiB), which takes 49 ms in Node and 161 ms cold in the browser worker. The only messages are 46 "level 0 sections can only be used when doctype is book", which Ruby asciidoctor also reports.
+
+| WaveDrom
+| v3.8.0 `renderAny` is DOM-free. Sources are parsed with JSON5 instead of `eval`. Timing, `reg` (bitfield), `assign` and the dark skin all render, and broken sources show an error box. Lessons learned: inline SVGs leak `<style>` and `<defs>` ids between diagrams, so every diagram is shown as an `<img>` with a data URI (isolated, and SVG scripts can't run). WaveDrom also always paints a white background, which we strip for the dark skin.
+
+| RST skeleton
+| `crates/rst` handles sections (docutils level rules), paragraphs, transitions and grid tables with row and column spans (docutils' corner-scan algorithm, including its "done" column tracking). Errors carry file line numbers. Unsupported constructs render as literal text plus a badge. 12 tests pass, clippy is clean.
+
+| Tauri v2 shell
+| Builds cleanly (Tauri 2.12.7) on Fedora 45 / WebKitGTK 2.54, with tests and clippy clean. The release binary is *6.1 MB*, stripped, with thin LTO and all JS embedded. A smoke mode (`DOCVIEW_SMOKE=1`) renders inside the real webview, prints a JSON report and exits non-zero on failure. In WebKitGTK the large corpus file converts in 160 ms (213 ms total), `wavedrom.adoc` takes 102–125 ms with all diagrams rendered, and the RST sample takes 2 ms. Module workers, the CSP and the `<img>` diagrams all work in WebKitGTK. On Linux the app needs the `webkit2gtk4.1`, `gtk3`, `libsoup3`, `librsvg2` and `dbus` development packages to build.
+
+| Still open
+| macOS and Windows builds: CI is written (including smoke tests) but needs a git repository and a remote to run. The window opened scrolled partway down instead of at the top; investigate in M1 together with scroll keeping.
+|===
+
+== 7. Testing
+
+* *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
+* *Reference oracles*: Ruby `asciidoctor` and `pandoc` are installed locally, and `rst2html` (docutils, test-time only via `pip`) serves as the RST reference. Compare normalized DOM structure, not exact bytes.
+* *RST parser*: unit tests per construct, the docutils functional test inputs as a conformance suite, and `cargo-fuzz` with a corpus seeded from those inputs.
+* *Corpus smoke test*: a headless run (`viewer --render-to-html DIR`, a hidden debug CLI) over every `.adoc`/`.md` in `newmsx-handover/`. It fails on any converter error or diagram error.
+* *UI*: Playwright against the Vite frontend with a mocked IPC, plus a WebDriver smoke test on each OS in CI.
+* *Security tests*: hostile docs with script injection, `include::/etc/passwd[]`, remote image beacons, and a mermaid XSS payload.
+
+== 8. v2 (out of scope, but designed for)
+
+* Printing and PDF export via the webview print path, with print CSS and diagrams pre-rendered to SVG (already true).
+* Tier C backends (local tools / Kroki).
+* Tabs or multi-window, side-by-side source view, Sphinx-project mode (`toctree` navigation), and possibly Org-mode and Typst viewing.
+
+== 9. Open questions
+
+. Single window with one doc at a time, or tabs in v1?
+. Should the Tier C opt-in (local tools / Kroki) move into v1? `plantuml` is the one people usually ask for.
+. App name and bundle identifier (needed for signing and file associations).
+. Is `symbolator` (HDL symbols) wanted?

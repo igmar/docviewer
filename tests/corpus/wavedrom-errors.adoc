@@ -1,0 +1,10 @@
+= WaveDrom error handling
+
+The smoke test expects this file to report one failed diagram.
+
+== Broken source shows an error box
+
+[wavedrom]
+....
+{ signal: [ { name: 'x', wave: '01 }
+....

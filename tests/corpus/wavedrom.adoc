@@ -1,0 +1,45 @@
+= WaveDrom samples
+:toc:
+
+== Timing diagram
+
+.Z80 memory read
+[wavedrom]
+....
+{ signal: [
+  { name: 'CLK',  wave: 'p.......' },
+  { name: 'MREQ', wave: '1.0...1.' },
+  { name: 'RD',   wave: '1.0...1.' },
+  { name: 'A',    wave: 'x3....x.', data: ['addr'] },
+  { name: 'D',    wave: 'z....4z.', data: ['data'] },
+], config: { hscale: 1 }, }
+....
+
+== Register (bitfield)
+
+[wavedrom]
+----
+{ reg: [
+  { bits: 7, name: 'opcode', attr: 'OP-IMM' },
+  { bits: 5, name: 'rd' },
+  { bits: 3, name: 'func3' },
+  { bits: 5, name: 'rs1' },
+  { bits: 12, name: 'imm' },
+], config: { hspace: 640 } }
+----
+
+== Assign (logic schematic)
+
+[wavedrom]
+....
+{ assign: [
+  ['out', ['|', ['&', 'a', 'b'], ['~', 'c']]],
+] }
+....
+
+== Dark skin
+
+[wavedrom]
+....
+{ signal: [{ name: 'clk', wave: 'P...' }, { name: 'bus', wave: 'x=.x', data: ['D0'] }], config: { skin: 'dark' } }
+....

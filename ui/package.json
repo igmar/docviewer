@@ -1,0 +1,23 @@
+{
+  "name": "docview-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@asciidoctor/core": "4.3.0",
+    "@tauri-apps/api": "2.12.5",
+    "json5": "2.2.3",
+    "wavedrom": "3.8.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}
