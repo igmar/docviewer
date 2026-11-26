@@ -4,6 +4,8 @@ export type Format = 'asciidoc' | 'rst' | 'markdown';
 
 export interface Diagnostic {
   line: number;
+  /** Included file the line refers to; null for the document itself. */
+  file: string | null;
   severity: string;
   message: string;
 }
@@ -49,4 +51,5 @@ export interface Message {
   severity: string;
   text: string;
   line?: number;
+  file?: string | null;
 }

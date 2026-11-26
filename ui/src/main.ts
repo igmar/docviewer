@@ -11,12 +11,15 @@ import { highlightBlocks } from './highlight.ts';
 import type { DocLoaded, LoadedDocument, Message, UiInit } from './types.ts';
 import './style.css';
 import './asciidoc.css';
+import './rst.css';
 
 const inTauri = '__TAURI_INTERNALS__' in window;
 
 const scroller = document.getElementById('vw-content')!;
 const docEl = document.getElementById('vw-doc')!;
 const statusEl = document.getElementById('vw-status-doc')!;
+const problemsBtn = document.getElementById('vw-status-problems') as HTMLButtonElement;
+const problemsEl = document.getElementById('vw-problems')!;
 const noticeEl = document.getElementById('vw-status-notice')!;
 const view = new View(docEl, (v) => inTauri && void invoke('save_view', { view: v }));
 const outline = new Outline(document.getElementById('vw-outline')!, scroller, docEl);
@@ -64,9 +67,8 @@ async function show({ doc, fragment, reload }: DocLoaded) {
     (diagrams.count ? ` · ${diagrams.count} diagram(s)${diagrams.failed ? `, ${diagrams.failed} failed` : ''}` : '') +
     (images.failed ? ` · ${images.failed} image(s) missing` : '') +
     (images.remote ? ` · ${images.remote} remote image(s) not loaded` : '') +
-    (math.failed ? ` · math failed: ${math.failed}` : '') +
-    (r.messages.length ? ` · ${r.messages.length} message(s)` : '');
-  statusEl.title = describe(r.messages);
+    (math.failed ? ` · math failed: ${math.failed}` : '');
+  showProblems(r.messages, doc.name);
   if (reload) notify(`Reloaded ${doc.name}`);
   if (smoke) report(doc, { ...r, total, diagrams, images, math });
 }
@@ -93,8 +95,32 @@ async function typesetMath(): Promise<{ count: number; failed: string }> {
   }
 }
 
-const describe = (messages: Message[]) =>
-  messages.map((m) => `${m.line ?? '?'}: ${m.severity}: ${m.text}`).join('\n');
+/** Status-bar count + collapsible list of conversion messages. */
+function showProblems(messages: Message[], name: string) {
+  problemsBtn.hidden = messages.length === 0;
+  problemsBtn.textContent = `${messages.length} message${messages.length === 1 ? '' : 's'}`;
+  const worst = messages.some((m) => /error|severe|fatal/i.test(m.severity)) ? 'error' : 'warning';
+  problemsBtn.dataset.level = worst;
+  const list = document.createElement('ul');
+  for (const m of messages) {
+    const li = document.createElement('li');
+    li.dataset.level = /error|severe|fatal/i.test(m.severity) ? 'error' : /warn/i.test(m.severity) ? 'warning' : 'info';
+    const where = document.createElement('span');
+    where.className = 'vw-problem-where';
+    where.textContent = `${m.file ?? name}:${m.line ?? '?'}`;
+    const sev = document.createElement('span');
+    sev.className = 'vw-problem-severity';
+    sev.textContent = m.severity.toLowerCase();
+    li.append(where, sev, document.createTextNode(m.text));
+    list.append(li);
+  }
+  problemsEl.replaceChildren(list);
+  if (!messages.length) problemsEl.hidden = true;
+}
+
+problemsBtn.addEventListener('click', () => {
+  problemsEl.hidden = !problemsEl.hidden;
+});
 
 /** Smoke mode: report what rendered, then Rust exits (see smoke_report). */
 function report(doc: LoadedDocument, r: Record<string, any> | null) {

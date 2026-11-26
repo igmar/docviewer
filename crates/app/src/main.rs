@@ -93,7 +93,8 @@ struct DocLoaded {
 pub fn open_document(app: &AppHandle, path: &Path, fragment: Option<String>, reload: bool) -> Result<(), String> {
     let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let state = app.state::<AppState>();
-    let mut doc = match document::load(&path) {
+    let root = sandbox::document_root(&path);
+    let mut doc = match document::load(&path, &root) {
         Ok(d) => d,
         Err(e) => {
             let _ = app.emit("doc:error", &e);
@@ -108,8 +109,13 @@ pub fn open_document(app: &AppHandle, path: &Path, fragment: Option<String>, rel
             Some(c) if reload && c.path == path => c.deps.clear(),
             _ => *current = Some(Current::new(app, path.clone())),
         }
-        let root = &current.as_ref().unwrap().root;
-        doc.base = sandbox::url_base(root, &path);
+        let cur = current.as_mut().unwrap();
+        // Files read by the Rust converters (RST includes).
+        cur.deps.extend(std::mem::take(&mut doc.dependencies));
+        if cur.deps != cur.watched_deps {
+            cur.rewatch(app);
+        }
+        doc.base = sandbox::url_base(&cur.root, &path);
     }
     if !reload && !state.smoke {
         state.settings.lock().unwrap().push_recent(&path);

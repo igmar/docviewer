@@ -4,8 +4,9 @@ Read-only desktop viewer for AsciiDoc, reStructuredText and Markdown, with
 embedded diagrams (WaveDrom first). Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
-Status: **M2 done** (Linux). AsciiDoc with includes, images, math (MathJax), syntax
-highlighting, callouts and WaveDrom; GitHub-flavoured Markdown; an RST skeleton. The app has open/recent/reload, live reload on save, an outline sidebar,
+Status: **M3 done** (Linux). AsciiDoc with includes, images, math (MathJax), syntax
+highlighting, callouts and WaveDrom; reStructuredText via our own parser (docutils
+plus common Sphinx directives and roles); GitHub-flavoured Markdown. The app has open/recent/reload, live reload on save, an outline sidebar,
 light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are paused.
 
 | Keys | Action |
@@ -20,7 +21,7 @@ light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are
 | Path | What |
 |------|------|
 | `crates/core` | Format detection, Markdown (comrak + ammonia), the `doc://` sandbox |
-| `crates/rst` | RST parser + HTML writer (pure Rust, no GUI deps) |
+| `crates/rst` | RST parser + HTML writer (pure Rust, no GUI deps; includes via a `Resolver`) |
 | `crates/app` | Tauri v2 shell: menu, open/recent, live reload, `doc://` protocol, link routing |
 | `ui/` | TypeScript + Vite frontend: asciidoctor.js worker, diagrams, outline, view settings |
 | `tests/corpus` | Sample documents per feature |
@@ -63,5 +64,7 @@ cargo test --workspace                        # needs ui/dist: run `npm --prefix
 cargo run -p docview-rst --example rst2html tests/corpus/basic.rst
 node ui/scripts/bench-adoc.ts DIR             # render every .adoc in DIR, report timings/errors
 node ui/scripts/compare-asciidoctor.ts DIR    # structure/text diff against Ruby asciidoctor
+python3 -I crates/rst/scripts/compare_docutils.py FILELIST   # text/structure diff against docutils
+                                                             # (needs: cargo build --release -p docview-rst --example rst2html)
 DOCVIEW_SMOKE=1 target/release/docview FILE   # render in the real webview, print JSON, exit 1 on failure
 ```

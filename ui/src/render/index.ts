@@ -51,6 +51,6 @@ export async function render(doc: LoadedDocument, baseUrl: string | undefined): 
   return {
     html: doc.html ?? '',
     converterMs: doc.load_ms,
-    messages: doc.diagnostics.map((d) => ({ severity: d.severity, text: d.message, line: d.line })),
+    messages: doc.diagnostics.map((d) => ({ severity: d.severity, text: d.message, line: d.line, file: d.file })),
   };
 }

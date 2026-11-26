@@ -25,7 +25,7 @@
 #vw-doc #toc a { text-decoration: none; }
 
 /* Block titles */
-#vw-doc .title, #vw-doc .tableblock > caption {
+#vw-doc div.title, #vw-doc .tableblock > caption {
   font-style: italic;
   color: var(--muted);
   margin: 1em 0 0.3em;

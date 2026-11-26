@@ -58,6 +58,12 @@ pub fn render(src: &str) -> String {
     sanitizer().clean(&html).to_string()
 }
 
+/// Sanitize an HTML fragment with the same rules as Markdown output (used
+/// for RST `.. raw:: html`).
+pub fn sanitize_html(html: &str) -> String {
+    sanitizer().clean(html).to_string()
+}
+
 /// YAML/TOML front matter is metadata: keep it available but collapsed.
 fn front_matter_html(raw: &str) -> String {
     let body = raw.trim().trim_start_matches("---").trim_end_matches("---").trim();

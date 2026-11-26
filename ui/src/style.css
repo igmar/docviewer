@@ -127,6 +127,33 @@ body {
   white-space: nowrap;
 }
 #vw-status > span { overflow: hidden; text-overflow: ellipsis; }
+#vw-status-doc { flex: 0 1 auto; }
+#vw-status-notice { flex: 1 1 auto; text-align: right; }
+#vw-status-problems {
+  flex: none;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 8px;
+  background: var(--warn-bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+#vw-status-problems[data-level='error'] { background: var(--err-bg); color: var(--err-fg); }
+#vw-problems {
+  flex: none;
+  max-height: 30vh;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 12px;
+}
+#vw-problems ul { list-style: none; margin: 0; padding: 4px 0; }
+#vw-problems li { padding: 2px 12px; display: flex; gap: 10px; }
+#vw-problems li[data-level='error'] .vw-problem-severity { color: var(--caution); }
+#vw-problems li[data-level='warning'] .vw-problem-severity { color: var(--warning); }
+.vw-problem-where { color: var(--muted); font-family: ui-monospace, monospace; white-space: nowrap; }
+.vw-problem-severity { min-width: 4.5em; font-weight: 600; }
 #vw-status-notice { color: var(--fg); }
 .vw-empty { color: var(--muted); text-align: center; margin-top: 30vh; }
 kbd {
@@ -153,7 +180,7 @@ td > p:first-child, th > p:first-child { margin-top: 0; }
 td > p:last-child, th > p:last-child { margin-bottom: 0; }
 img { max-width: 100%; height: auto; }
 hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
-.title { font-style: italic; color: var(--muted); margin: 0.6em 0 0.3em; }
+div.title { font-style: italic; color: var(--muted); margin: 0.6em 0 0.3em; }
 
 /* Markdown (comrak) */
 a.anchor { display: none; }

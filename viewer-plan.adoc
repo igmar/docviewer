@@ -311,6 +311,28 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | The release binary is 13.5 MB (6.1 MB at M1). The growth is the bundled MathJax and its font, loaded only for documents with math.
 |===
 
+== 6d. M3 results (2026-11-26)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Fidelity
+| `crates/rst/scripts/compare_docutils.py` ran on 400 real-world `.rst` files installed on this machine (package READMEs and docs, including docutils' own). Result: *0 crashes, 0 timeouts*. Text similarity against docutils' html5 writer has a mean of 0.988 and a median of 1.000. 360 files score ≥ 0.99 and 386 score ≥ 0.95. The low scorers are Sphinx documents (glossary, `py:`/domain directives, `toctree`, `:doc:`/`:term:`). docutils rejects those constructs, and its errors are excluded from the comparison, while we render a fallback. The difference is by design.
+
+| Parser
+| The full v1 scope from section 3a: all body elements, all table kinds, inline markup following the spec's recognition rules, every reference form (named, indirect, anonymous, embedded, standalone, internal targets), footnotes (manual, auto, auto-named, symbol), citations, and substitutions (`replace`, `image`, `unicode`, `date`). Directives: docutils' set plus the common Sphinx ones, with unknown ones shown as a badge. It also does docutils' title promotion, docinfo, `contents`/`sectnum`, and custom roles via `role`/`default-role`.
+
+| Includes and raw HTML
+| `include`, `literalinclude`, `csv-table :file:` and file-based diagram directives read through a `Resolver` trait. The app implements it on the document sandbox: paths are relative to the including file, confined to the root, and capped at 16 MiB, with cycle and depth limits. Included files are watched for live reload. `.. raw:: html` is cleaned by ammonia.
+
+| Robustness
+| A stable-Rust fuzz test runs in `cargo test` (cargo-fuzz needs nightly, which isn't installed). It renders 1,500 deterministic random documents built from fragments plus mutations, and pathological inputs: 400-deep nesting, 40 KB of unterminated markup, a 2,000-row grid table, 2,000 footnotes. It found and fixed: an option-list bounds panic, a directive-splitting panic, and quadratic unterminated-markup scans. Those scans are now linear, using per-kind "no end from here" caches.
+
+| UI
+| Themed styles for docutils classes, and code highlighting through the shared highlight.js. Math (`:math:`, `.. math::`) goes through MathJax. A problems panel lists diagnostics with file and line for all three formats; open it by clicking the message count in the status bar.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
