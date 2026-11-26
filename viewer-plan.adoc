@@ -283,6 +283,34 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | WebDriver end-to-end tests go to M5: Fedora ships `WebKitWebDriver` only for the GTK 4 WebKit. Find-in-page also stays in M5, as planned.
 |===
 
+== 6c. M2 results (2026-11-26)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Fidelity
+| `compare-asciidoctor.ts` over the 250 corpus files: *248 have identical HTML structure* (tags and classes) and 249 identical text compared with Ruby asciidoctor 2. The two outliers are inline-parsing corner cases in asciidoctor.js (a role shorthand next to backticks in a table cell, and a run of monospace spans). Conversion has 0 failures, at about 8 ms per file on average.
+
+| Includes
+| asciidoctor.js runs in `safe` mode with a `doc://` base URL, so its own include logic handles `tags=`, `lines=`, `leveloffset=` and nested includes. `doc://` paths are relative to the document root, which URL normalisation can't climb above. Rust re-checks the path and symlinks. Absolute paths, `file://` and remote URLs are refused (the CSP blocks them, and Rust only serves the root). Included files are recorded and watched for live reload.
+
+| Highlighting
+| highlight.js (the common languages plus Verilog/SystemVerilog, VHDL, Tcl/SDC, ARM and x86 assembly, CMake, Dockerfile). For AsciiDoc it runs in the worker through a custom asciidoctor highlighter, so callouts survive. Markdown highlights in the page. Colours are theme tokens.
+
+| Math
+| MathJax 4 (TeX in, SVG out, self-contained SVGs) is lazy-loaded only when a document contains math. Its glyph ranges are bundled as local chunks, with no network. AsciiMath is converted to TeX with `asciimath2tex`, because MathJax's own AsciiMath input breaks when bundled as strict ESM. Covers `stem`, `latexmath`, `asciimath` and Markdown `$…$`.
+
+| Diagrams, icons, styles
+| The `wavedrom::file.json[]` block macro reads through `doc://`. Icons are always font mode, drawn by our CSS (admonition labels, callout numbers), so no icon files or Font Awesome are needed. A full themed stylesheet covers asciidoctor's block, table (frame, grid, stripes), list and inline classes.
+
+| Sanitizing
+| AsciiDoc output goes through DOMPurify: script, style, form controls, frames and event handlers are removed. Together with the CSP, a passthrough block can't run code or restyle the viewer.
+
+| Cost
+| The release binary is 13.5 MB (6.1 MB at M1). The growth is the bundled MathJax and its font, loaded only for documents with math.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.

@@ -17,6 +17,12 @@
   --important: #8250df;
   --warning: #b7791f;
   --caution: #cf222e;
+  --hl-comment: #6e7781;
+  --hl-keyword: #cf222e;
+  --hl-string: #0a3069;
+  --hl-number: #0550ae;
+  --hl-title: #8250df;
+  --hl-meta: #953800;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -37,6 +43,12 @@
     --important: #b392f0;
     --warning: #e3b341;
     --caution: #ff7b72;
+    --hl-comment: #8b949e;
+    --hl-keyword: #ff7b72;
+    --hl-string: #a5d6ff;
+    --hl-number: #79c0ff;
+    --hl-title: #d2a8ff;
+    --hl-meta: #ffa657;
     color-scheme: dark;
   }
 }
@@ -57,6 +69,12 @@
   --important: #b392f0;
   --warning: #e3b341;
   --caution: #ff7b72;
+  --hl-comment: #8b949e;
+  --hl-keyword: #ff7b72;
+  --hl-string: #a5d6ff;
+  --hl-number: #79c0ff;
+  --hl-title: #d2a8ff;
+  --hl-meta: #ffa657;
   color-scheme: dark;
 }
 
@@ -151,11 +169,7 @@ ul > li:has(> input[type='checkbox']) { list-style: none; margin-left: -1.3em; }
 .vw-frontmatter { font-size: 0.9em; color: var(--muted); margin-bottom: 1em; }
 .vw-frontmatter summary { cursor: pointer; }
 
-/* AsciiDoc (asciidoctor) — minimal until M2 brings the full stylesheet. */
-.admonitionblock > table { border: none; }
-.admonitionblock td.icon { font-weight: 600; text-transform: uppercase; font-size: 0.8em; color: var(--muted); border: none; }
-.admonitionblock td.content { border: none; border-left: 3px solid var(--border); }
-#toc ul { list-style: none; padding-left: 1.2em; }
+/* AsciiDoc: see asciidoc.css */
 /* The outline sidebar replaces asciidoctor's embedded TOC while it is shown. */
 body:not(.vw-no-outline) #vw-app:has(#vw-outline:not(.vw-empty-outline)) #vw-doc #toc { display: none; }
 

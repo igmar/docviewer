@@ -1,0 +1,5 @@
+= Introduction
+
+This chapter is included with `leveloffset=+1`.
+
+include::detail.adoc[]

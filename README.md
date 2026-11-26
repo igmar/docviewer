@@ -4,8 +4,8 @@ Read-only desktop viewer for AsciiDoc, reStructuredText and Markdown, with
 embedded diagrams (WaveDrom first). Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
-Status: **M1 done** (Linux). Markdown (GitHub-flavoured), AsciiDoc + WaveDrom and an RST
-skeleton render. The app has open/recent/reload, live reload on save, an outline sidebar,
+Status: **M2 done** (Linux). AsciiDoc with includes, images, math (MathJax), syntax
+highlighting, callouts and WaveDrom; GitHub-flavoured Markdown; an RST skeleton. The app has open/recent/reload, live reload on save, an outline sidebar,
 light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are paused.
 
 | Keys | Action |
@@ -62,5 +62,6 @@ and the recorded IPC calls): `npm --prefix ui run dev`, then open
 cargo test --workspace                        # needs ui/dist: run `npm --prefix ui run build` first
 cargo run -p docview-rst --example rst2html tests/corpus/basic.rst
 node ui/scripts/bench-adoc.ts DIR             # render every .adoc in DIR, report timings/errors
+node ui/scripts/compare-asciidoctor.ts DIR    # structure/text diff against Ruby asciidoctor
 DOCVIEW_SMOKE=1 target/release/docview FILE   # render in the real webview, print JSON, exit 1 on failure
 ```

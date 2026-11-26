@@ -19,7 +19,7 @@
         "img-src": "'self' data: doc: http://doc.localhost",
         "font-src": "'self' data:",
         "worker-src": "'self'",
-        "connect-src": "ipc: http://ipc.localhost",
+        "connect-src": "ipc: http://ipc.localhost doc: http://doc.localhost",
         "object-src": "'none'",
         "base-uri": "'none'",
         "form-action": "'none'"

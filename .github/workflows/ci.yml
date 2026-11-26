@@ -77,7 +77,7 @@ jobs:
           # bus, WebKitGTK waits ~30 s for a D-Bus timeout on every launch.
           run() { if [ "$RUNNER_OS" = Linux ]; then dbus-run-session -- xvfb-run -a $to "$@"; else $to "$@"; fi; }
           bin=target/release/docview; [ "$RUNNER_OS" = Windows ] && bin=target/release/docview.exe
-          for f in tests/corpus/wavedrom.adoc tests/corpus/basic.rst tests/corpus/gfm.md; do
+          for f in tests/corpus/wavedrom.adoc tests/corpus/asciidoc/main.adoc tests/corpus/basic.rst tests/corpus/gfm.md; do
             DOCVIEW_SMOKE=1 run "$bin" "$f"
           done
           # Must exit non-zero: a deliberately broken diagram / missing image.

@@ -81,6 +81,54 @@ pub fn resolve(base_dir: &Path, reference: &str) -> Result<PathBuf, SandboxError
     Ok(path)
 }
 
+/// Resolve a path relative to `root` (as used in `doc://` URLs) to an
+/// existing regular file inside `root`. Absolute paths, drive prefixes and
+/// anything that escapes the root (including via symlinks) are refused.
+pub fn resolve_root_relative(root: &Path, rel: &str) -> Result<PathBuf, SandboxError> {
+    let rel_path = Path::new(rel);
+    if rel.is_empty() || rel.contains('\0') || rel_path.is_absolute()
+        || rel_path.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
+    {
+        return Err(SandboxError::NotAPath(rel.into()));
+    }
+    let root = root.canonicalize().map_err(|_| SandboxError::NotFound(root.to_path_buf()))?;
+    let joined = normalize(&root.join(rel_path));
+    let path = joined.canonicalize().map_err(|_| SandboxError::NotFound(joined.clone()))?;
+    if !path.starts_with(&root) {
+        return Err(SandboxError::OutsideRoot(path));
+    }
+    if !path.is_file() {
+        return Err(SandboxError::NotAFile(path));
+    }
+    Ok(path)
+}
+
+/// The document's directory relative to `root`, as `/`-separated, URL-encoded
+/// segments with a trailing `/` (empty when the document is in the root).
+pub fn url_base(root: &Path, doc: &Path) -> String {
+    let dir = doc.parent().map(|d| d.canonicalize().unwrap_or_else(|_| d.to_path_buf()));
+    let Some(rel) = dir.as_deref().and_then(|d| d.strip_prefix(root).ok()) else { return String::new() };
+    rel.components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => Some(format!("{}/", url_encode(&s.to_string_lossy()))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Percent-encode everything except RFC 3986 unreserved characters.
+pub fn url_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 /// Lexically fold `.` and `..` so error messages show a sensible path even
 /// when the file does not exist (canonicalize needs it to exist).
 fn normalize(p: &Path) -> PathBuf {
@@ -185,6 +233,28 @@ mod tests {
             resolve_in_root(&root, &root.join("doc"), "link.txt"),
             Err(SandboxError::OutsideRoot(_))
         ));
+    }
+
+    #[test]
+    fn root_relative_paths() {
+        let t = tree();
+        let root = t.path().join("repo");
+        assert!(resolve_root_relative(&root, "doc/img/a b.png").is_ok());
+        assert!(resolve_root_relative(&root, "doc/../logo.svg").is_ok());
+        assert!(matches!(resolve_root_relative(&root, "../secret.txt"), Err(SandboxError::OutsideRoot(_)) | Err(SandboxError::NotFound(_))));
+        assert!(matches!(resolve_root_relative(&root, "/etc/passwd"), Err(SandboxError::NotAPath(_))));
+        assert!(matches!(resolve_root_relative(&root, ""), Err(SandboxError::NotAPath(_))));
+        assert!(matches!(resolve_root_relative(&root, "doc"), Err(SandboxError::NotAFile(_))));
+    }
+
+    #[test]
+    fn url_base_is_encoded_dir_relative_to_root() {
+        let t = tree();
+        let root = t.path().join("repo").canonicalize().unwrap();
+        assert_eq!(url_base(&root, &root.join("doc/a.md")), "doc/");
+        assert_eq!(url_base(&root, &root.join("logo.svg")), "");
+        std::fs::create_dir_all(root.join("my docs/ä")).unwrap();
+        assert_eq!(url_base(&root, &root.join("my docs/ä/x.md")), "my%20docs/%C3%A4/");
     }
 
     #[test]

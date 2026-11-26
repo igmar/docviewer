@@ -17,6 +17,8 @@ export interface LoadedDocument {
   html: string | null;
   diagnostics: Diagnostic[];
   load_ms: number;
+  /** Directory relative to the document root, URL-encoded, trailing `/`. */
+  base: string;
 }
 
 export interface DocLoaded {

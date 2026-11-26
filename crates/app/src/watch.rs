@@ -1,30 +1,32 @@
-//! Live reload: watch the document's directory (editors often replace files
-//! by rename, which a watch on the file itself would miss) and call back once
-//! per burst of changes to that file.
+//! Live reload: watch the directories of the document and its dependencies
+//! (editors often replace files by rename, which a watch on the file itself
+//! would miss) and call back once per burst of changes to any of those files.
 
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use std::ffi::OsString;
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
 /// Changes closer together than this are treated as one save.
 const DEBOUNCE: Duration = Duration::from_millis(150);
 
-/// Watch `path`; `on_change` runs on a background thread after each burst of
+/// Watch `files`; `on_change` runs on a background thread after each burst of
 /// changes. Dropping the returned watcher stops the thread.
-pub fn watch_file(path: &Path, on_change: impl Fn() + Send + 'static) -> notify::Result<RecommendedWatcher> {
-    let dir = path.parent().unwrap_or(Path::new("."));
-    let name: OsString = path.file_name().unwrap_or_default().to_owned();
+pub fn watch_files(files: &[PathBuf], on_change: impl Fn() + Send + 'static) -> notify::Result<RecommendedWatcher> {
+    let files: BTreeSet<PathBuf> = files.iter().cloned().collect();
+    let dirs: BTreeSet<&Path> = files.iter().filter_map(|f| f.parent()).collect();
     let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
     let mut watcher = notify::recommended_watcher(tx)?;
-    watcher.watch(dir, RecursiveMode::NonRecursive)?;
+    for dir in dirs {
+        watcher.watch(dir, RecursiveMode::NonRecursive)?;
+    }
 
     std::thread::Builder::new()
         .name("docview-watch".into())
         .spawn(move || {
             while let Ok(event) = rx.recv() {
-                if !concerns(&event, &name) {
+                if !concerns(&event, &files) {
                     continue;
                 }
                 loop {
@@ -41,12 +43,9 @@ pub fn watch_file(path: &Path, on_change: impl Fn() + Send + 'static) -> notify:
     Ok(watcher)
 }
 
-fn concerns(event: &notify::Result<notify::Event>, name: &OsString) -> bool {
+fn concerns(event: &notify::Result<notify::Event>, files: &BTreeSet<PathBuf>) -> bool {
     match event {
-        Ok(e) => {
-            !matches!(e.kind, EventKind::Access(_))
-                && e.paths.iter().any(|p| p.file_name() == Some(name.as_os_str()))
-        }
+        Ok(e) => !matches!(e.kind, EventKind::Access(_)) && e.paths.iter().any(|p| files.contains(p)),
         Err(_) => false,
     }
 }
@@ -70,18 +69,23 @@ mod tests {
     }
 
     #[test]
-    fn burst_of_writes_and_rename_replace_trigger_reloads_other_files_do_not() {
+    fn document_and_dependencies_trigger_reloads_other_files_do_not() {
         let dir = tempfile::tempdir().unwrap();
-        let doc = dir.path().join("doc.md");
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::create_dir(root.join("chapters")).unwrap();
+        let doc = root.join("doc.adoc");
+        let inc = root.join("chapters/one.adoc");
         std::fs::write(&doc, "v1").unwrap();
+        std::fs::write(&inc, "i1").unwrap();
         let count = Arc::new(AtomicUsize::new(0));
         let c = count.clone();
-        let _w = watch_file(&doc, move || {
+        let _w = watch_files(&[doc.clone(), inc.clone()], move || {
             c.fetch_add(1, Ordering::SeqCst);
         })
         .unwrap();
 
-        std::fs::write(dir.path().join("other.md"), "x").unwrap();
+        std::fs::write(root.join("other.adoc"), "x").unwrap();
+        std::fs::write(root.join("chapters/two.adoc"), "x").unwrap();
         std::thread::sleep(DEBOUNCE * 3);
         assert_eq!(count.load(Ordering::SeqCst), 0, "unrelated file triggered a reload");
 
@@ -92,10 +96,10 @@ mod tests {
         std::thread::sleep(DEBOUNCE * 3);
         assert_eq!(count.load(Ordering::SeqCst), 1, "burst was not debounced");
 
-        // Editor-style save: write a temp file, rename over the document.
-        let tmp = dir.path().join(".doc.md.swp");
-        std::fs::write(&tmp, "v9").unwrap();
-        std::fs::rename(&tmp, &doc).unwrap();
-        assert!(wait_for(&count, 2), "rename-replace was missed");
+        // Editor-style save of the include: temp file renamed over it.
+        let tmp = root.join("chapters/.one.adoc.swp");
+        std::fs::write(&tmp, "i2").unwrap();
+        std::fs::rename(&tmp, &inc).unwrap();
+        assert!(wait_for(&count, 2), "change to an include was missed");
     }
 }

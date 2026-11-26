@@ -19,7 +19,7 @@ for (const f of files) {
   const path = join(dir, f);
   const text = readFileSync(path, 'utf8');
   try {
-    const r = await renderAsciidoc(text, f);
+    const r = await renderAsciidoc(text, { name: f });
     totalMs += r.ms;
     slowest.push([r.ms, f, statSync(path).size]);
     if (r.messages.length) {

@@ -1,0 +1,84 @@
+= AsciiDoc feature sample
+:toc:
+:stem:
+:icons:
+:imagesdir: ../img
+
+Document attributes, includes, math, highlighting and diagrams.
+
+include::chapters/intro.adoc[leveloffset=+1]
+
+== Source code with callouts
+
+[source,verilog]
+----
+include::../shared/counter.v[tags=body]
+----
+<1> Synchronous reset.
+<2> Increment.
+
+.Selected lines only
+[source,verilog,linenums]
+----
+include::../shared/counter.v[lines=1..2]
+----
+
+== Math
+
+Inline AsciiMath: stem:[sqrt(4) = 2 and sum_(i=1)^n i = (n(n+1))/2].
+
+Inline LaTeX: latexmath:[f_{clk} = \frac{1}{T}].
+
+[stem]
+++++
+f(x) = int_0^x e^(-t^2) dt
+++++
+
+[latexmath]
+++++
+\begin{aligned}
+P &= V \cdot I \\
+E &= \int_0^T P\,dt
+\end{aligned}
+++++
+
+== Diagrams
+
+.Timing from a file
+wavedrom::diagrams/handshake.json[]
+
+== Tables and admonitions
+
+[cols="1,2,1",options="header"]
+|===
+|Signal |Description |Width
+|clk |Clock |1
+2+|Spans two columns |8
+|===
+
+NOTE: A note.
+
+WARNING: A warning with *bold* text.
+
+[TIP]
+====
+A tip in an example-style block.
+====
+
+== Links
+
+* xref:../wavedrom.adoc#_register_bitfield[Bitfield in the WaveDrom sample]
+* <<_source_code_with_callouts,Back to the code>>
+
+== Image
+
+image::board.svg[Board,240]
+
+== Passthrough is sanitized
+
+++++
+<script>document.title='pwned'</script>
+<style>body { display: none }</style>
+<p class="kept">Raw paragraph kept, script and style dropped.</p>
+<img src="../img/board.svg" onerror="alert(1)">
+++++

@@ -1,0 +1,199 @@
+/* Asciidoctor HTML structure, themed with the tokens from style.css. Covers
+   the classes the html5 converter emits; layout follows asciidoctor's
+   default stylesheet, colours come from the theme. */
+
+#vw-doc #header > h1:first-child { margin-top: 0; }
+#vw-doc .details { color: var(--muted); font-size: 0.9em; margin: -0.3em 0 1em; }
+#vw-doc .details > span { margin-right: 0.6em; }
+#vw-doc #preamble > .sectionbody > :first-child { margin-top: 0; }
+#vw-doc .sect1 + .sect1 { border-top: 1px solid var(--border); margin-top: 2em; }
+#vw-doc .sect1 > h2 { margin-top: 1em; }
+#vw-doc .paragraph p, #vw-doc .ulist, #vw-doc .olist, #vw-doc .dlist { margin: 0.75em 0; }
+#vw-doc .lead p { font-size: 1.15em; }
+#vw-doc .text-left { text-align: left; }
+#vw-doc .text-right { text-align: right; }
+#vw-doc .text-center { text-align: center; }
+#vw-doc .text-justify { text-align: justify; }
+#vw-doc .underline { text-decoration: underline; }
+#vw-doc .line-through { text-decoration: line-through; }
+#vw-doc mark { background: var(--warn-bg); color: inherit; padding: 0 2px; }
+
+/* Embedded TOC (hidden while the outline sidebar is shown, see style.css). */
+#vw-doc #toc { border: 1px solid var(--border); border-radius: 6px; padding: 8px 16px; margin: 1em 0 1.5em; background: var(--panel); }
+#vw-doc #toctitle { font-weight: 600; margin-bottom: 0.3em; }
+#vw-doc #toc ul { margin: 0; }
+#vw-doc #toc a { text-decoration: none; }
+
+/* Block titles */
+#vw-doc .title, #vw-doc .tableblock > caption {
+  font-style: italic;
+  color: var(--muted);
+  margin: 1em 0 0.3em;
+  text-align: left;
+  caption-side: top;
+}
+
+/* Listings, literals, source */
+#vw-doc .listingblock, #vw-doc .literalblock { margin: 1em 0; }
+#vw-doc .listingblock pre, #vw-doc .literalblock pre { margin: 0; line-height: 1.45; }
+#vw-doc .listingblock pre.nowrap, #vw-doc .literalblock pre.nowrap { white-space: pre; }
+#vw-doc .listingblock .content { position: relative; }
+#vw-doc code[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: lowercase;
+}
+#vw-doc pre.highlight > code { display: block; }
+
+/* Callouts (font-mode icons: <i class="conum" data-value="1"></i><b>(1)</b>) */
+#vw-doc .conum[data-value] {
+  display: inline-block;
+  min-width: 1.35em;
+  height: 1.35em;
+  line-height: 1.35em;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg) !important;
+  font: 600 0.75em/1.35em system-ui, sans-serif;
+  font-style: normal;
+  text-align: center;
+  vertical-align: 0.1em;
+}
+#vw-doc .conum[data-value]::after { content: attr(data-value); }
+#vw-doc .conum[data-value] + b { display: none; }
+#vw-doc pre .conum[data-value] { margin-left: 0.3em; }
+#vw-doc .colist > table { border: none; margin: 0.5em 0; }
+#vw-doc .colist td { border: none; padding: 2px 6px; }
+#vw-doc .colist td:first-child { width: 2em; text-align: right; }
+
+/* Admonitions: <table><tr><td class="icon"><i class="fa icon-note" title="Note"></i></td><td class="content"> */
+#vw-doc .admonitionblock { margin: 1em 0; }
+#vw-doc .admonitionblock > table { border: none; border-collapse: separate; width: 100%; margin: 0; }
+#vw-doc .admonitionblock td { border: none; }
+#vw-doc .admonitionblock td.icon {
+  width: 6em;
+  padding: 6px 12px 6px 10px;
+  vertical-align: top;
+  border-left: 4px solid var(--alert, var(--border));
+  color: var(--alert, var(--muted));
+  font-weight: 700;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#vw-doc .admonitionblock td.icon [class^='fa icon-']::before { content: attr(title); font-style: normal; }
+#vw-doc .admonitionblock td.icon .title { font-style: normal; color: inherit; margin: 0; }
+#vw-doc .admonitionblock td.content { padding: 6px 12px; }
+#vw-doc .admonitionblock td.content > :first-child { margin-top: 0; }
+#vw-doc .admonitionblock td.content > :last-child, #vw-doc .admonitionblock td.content > :last-child > :last-child { margin-bottom: 0; }
+#vw-doc .admonitionblock.note { --alert: var(--note); }
+#vw-doc .admonitionblock.tip { --alert: var(--tip); }
+#vw-doc .admonitionblock.important { --alert: var(--important); }
+#vw-doc .admonitionblock.warning { --alert: var(--warning); }
+#vw-doc .admonitionblock.caution { --alert: var(--caution); }
+
+/* Example, sidebar, quote, verse, open */
+#vw-doc .exampleblock > .content { border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; }
+#vw-doc .sidebarblock { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; margin: 1em 0; }
+#vw-doc .sidebarblock > .content > .title { font-style: normal; font-weight: 600; color: var(--fg); margin-top: 0; }
+#vw-doc .exampleblock > .content > :first-child, #vw-doc .sidebarblock > .content > :first-child { margin-top: 0; }
+#vw-doc .exampleblock > .content > :last-child, #vw-doc .sidebarblock > .content > :last-child { margin-bottom: 0; }
+#vw-doc .quoteblock, #vw-doc .verseblock { margin: 1em 0; padding: 0 1em; border-left: 3px solid var(--border); }
+#vw-doc .quoteblock blockquote { margin: 0; padding: 0; border: none; color: var(--fg); }
+#vw-doc .verseblock pre { background: none; padding: 0; font-family: inherit; font-size: 1em; white-space: pre-wrap; }
+#vw-doc .attribution { color: var(--muted); font-size: 0.9em; margin-top: 0.4em; }
+#vw-doc .attribution cite { display: block; }
+#vw-doc .quoteblock.abstract { border: none; font-style: italic; }
+
+/* Images */
+#vw-doc .imageblock { margin: 1em 0; }
+#vw-doc .imageblock.text-center, #vw-doc .imageblock.center { text-align: center; }
+#vw-doc .imageblock.right, #vw-doc .imageblock.text-right { text-align: right; }
+#vw-doc .imageblock .title { font-style: italic; }
+#vw-doc .image.left { float: left; margin-right: 1em; }
+#vw-doc .image.right { float: right; margin-left: 1em; }
+
+/* Tables: frame-*, grid-*, stripes-*, fit-content / stretch */
+#vw-doc table.tableblock { border-collapse: collapse; margin: 1em 0; }
+#vw-doc table.tableblock.stretch { width: 100%; }
+#vw-doc table.tableblock.fit-content { width: auto; }
+#vw-doc table.tableblock th.tableblock, #vw-doc table.tableblock td.tableblock { border: 0 solid var(--border); padding: 4px 8px; }
+#vw-doc table.frame-all { border: 1px solid var(--border); }
+#vw-doc table.frame-ends { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+#vw-doc table.frame-sides { border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+#vw-doc table.frame-none { border: none; }
+#vw-doc table.tableblock.grid-all > * > tr > * { border-width: 1px; }
+#vw-doc table.tableblock.grid-cols > * > tr > * { border-width: 0 1px; }
+#vw-doc table.tableblock.grid-rows > * > tr > * { border-width: 1px 0; }
+#vw-doc table.tableblock.grid-none > * > tr > * { border-width: 0; }
+#vw-doc table.tableblock.tableblock > thead > tr > th { border-bottom-width: 2px; }
+#vw-doc table.stripes-all > tbody > tr,
+#vw-doc table.stripes-odd > tbody > tr:nth-of-type(odd),
+#vw-doc table.stripes-even > tbody > tr:nth-of-type(even),
+#vw-doc table.stripes-hover > tbody > tr:hover { background: var(--panel); }
+#vw-doc .halign-left { text-align: left; }
+#vw-doc .halign-right { text-align: right; }
+#vw-doc .halign-center { text-align: center; }
+#vw-doc .valign-top { vertical-align: top; }
+#vw-doc .valign-bottom { vertical-align: bottom; }
+#vw-doc .valign-middle { vertical-align: middle; }
+#vw-doc p.tableblock { margin: 0; }
+#vw-doc p.tableblock + p.tableblock { margin-top: 0.5em; }
+
+/* Lists */
+#vw-doc ol.arabic { list-style-type: decimal; }
+#vw-doc ol.decimal { list-style-type: decimal-leading-zero; }
+#vw-doc ol.loweralpha { list-style-type: lower-alpha; }
+#vw-doc ol.upperalpha { list-style-type: upper-alpha; }
+#vw-doc ol.lowerroman { list-style-type: lower-roman; }
+#vw-doc ol.upperroman { list-style-type: upper-roman; }
+#vw-doc ol.lowergreek { list-style-type: lower-greek; }
+#vw-doc .ulist.checklist > ul { list-style: none; padding-left: 1em; }
+#vw-doc .ulist.checklist .fa-check-square-o::before { content: '☑'; font-style: normal; margin-right: 0.3em; }
+#vw-doc .ulist.checklist .fa-square-o::before { content: '☐'; font-style: normal; margin-right: 0.3em; }
+#vw-doc .ulist.none > ul, #vw-doc .ulist.unstyled > ul { list-style: none; padding-left: 0; }
+#vw-doc li > p { margin: 0.2em 0; }
+#vw-doc .dlist dt, #vw-doc .hdlist1 { font-weight: 600; }
+#vw-doc .dlist dd { margin: 0 0 0.6em 1.5em; }
+#vw-doc .hdlist > table { border: none; }
+#vw-doc .hdlist td { border: none; padding: 2px 12px 2px 0; vertical-align: top; }
+#vw-doc .qanda li > p:first-child em { font-weight: 600; }
+
+/* Inline UI macros */
+#vw-doc .keyseq { white-space: nowrap; }
+#vw-doc .menuseq, #vw-doc .menuref { font-weight: 600; }
+#vw-doc .menuseq i.caret::before { content: '›'; font-style: normal; margin: 0 0.25em; }
+#vw-doc b.button { border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font-weight: 600; }
+
+/* Footnotes */
+#vw-doc #footnotes { border-top: 1px solid var(--border); margin-top: 2em; padding-top: 0.5em; font-size: 0.9em; color: var(--muted); }
+#vw-doc #footnotes hr { display: none; }
+#vw-doc .footnote { margin: 0.3em 0; }
+#vw-doc sup.footnote, #vw-doc sup.footnoteref { font-size: 0.75em; }
+
+/* Misc */
+#vw-doc .stemblock { margin: 1em 0; overflow-x: auto; }
+#vw-doc .page-break { display: none; }
+#vw-doc .unresolved { color: var(--caution); }
+#vw-doc .vw-diagram-block { margin: 1em 0; }
+#vw-doc .vw-diagram-block > .title { margin-top: 0; }
+
+/* Math (MathJax SVG): follow the text colour; long equations scroll. */
+mjx-container { color: inherit; }
+mjx-container[display='true'] { display: block; overflow-x: auto; overflow-y: hidden; margin: 0.5em 0; text-align: center; }
+
+/* highlight.js tokens */
+.hljs-comment, .hljs-quote { color: var(--hl-comment); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-doctag { color: var(--hl-keyword); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-tag { color: var(--hl-string); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable.language_, .hljs-link { color: var(--hl-number); }
+.hljs-title, .hljs-section, .hljs-title.function_, .hljs-title.class_ { color: var(--hl-title); }
+.hljs-built_in, .hljs-meta, .hljs-attr, .hljs-attribute, .hljs-property { color: var(--hl-meta); }
+.hljs-name, .hljs-tag, .hljs-selector-id, .hljs-selector-class { color: var(--hl-keyword); }
+.hljs-deletion { color: var(--caution); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }

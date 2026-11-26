@@ -1,6 +1,8 @@
 // Turns a loaded document into HTML: AsciiDoc in the worker, RST and
 // Markdown arrive pre-rendered (and sanitized) from Rust.
+import DOMPurify from 'dompurify';
 import type { AdocResult } from './asciidoc.ts';
+import type { AdocRequest } from './asciidoc.worker.ts';
 import type { LoadedDocument, Message } from '../types.ts';
 
 export interface Rendered {
@@ -20,18 +22,31 @@ worker.onmessage = (e) => {
   else p?.reject(new Error(error));
 };
 
-function renderAdoc(text: string, name: string): Promise<AdocResult> {
+function renderAdoc(req: Omit<AdocRequest, 'id'>): Promise<AdocResult> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    worker.postMessage({ id, text, name });
+    worker.postMessage({ id, ...req });
   });
 }
 
-export async function render(doc: LoadedDocument): Promise<Rendered> {
+/**
+ * AsciiDoc output can carry raw HTML (passthrough blocks, `+++…+++`). The CSP
+ * already stops scripts; this also drops <style>, forms, frames and event
+ * handlers so a document cannot restyle or overlay the viewer.
+ */
+function sanitize(html: string): string {
+  return DOMPurify.sanitize(html, {
+    FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'frame', 'object', 'embed', 'base', 'meta', 'link'],
+    ADD_ATTR: ['target'],
+  });
+}
+
+/** `baseUrl`: the document directory as a doc:// URL, without trailing slash. */
+export async function render(doc: LoadedDocument, baseUrl: string | undefined): Promise<Rendered> {
   if (doc.format === 'asciidoc') {
-    const r = await renderAdoc(doc.text, doc.name);
-    return { html: r.html, converterMs: r.ms, messages: r.messages };
+    const r = await renderAdoc({ text: doc.text, name: doc.name, baseUrl });
+    return { html: sanitize(r.html), converterMs: r.ms, messages: r.messages };
   }
   return {
     html: doc.html ?? '',

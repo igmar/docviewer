@@ -27,6 +27,10 @@ pub struct LoadedDocument {
     pub html: Option<String>,
     pub diagnostics: Vec<Diag>,
     pub load_ms: f64,
+    /// The document's directory relative to its root, URL-encoded with a
+    /// trailing `/`: `doc://localhost/<base>` is the base for relative
+    /// references (includes, images). Set by the caller, which knows the root.
+    pub base: String,
 }
 
 pub fn load(path: &Path) -> Result<LoadedDocument, String> {
@@ -62,6 +66,7 @@ pub fn load(path: &Path) -> Result<LoadedDocument, String> {
         html,
         diagnostics,
         load_ms: t0.elapsed().as_secs_f64() * 1000.0,
+        base: String::new(),
     })
 }
 

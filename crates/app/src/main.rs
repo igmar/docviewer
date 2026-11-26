@@ -11,6 +11,7 @@ use docview_core::{Format, sandbox};
 use document::LoadedDocument;
 use serde::{Deserialize, Serialize};
 use settings::{Settings, ViewSettings};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
@@ -22,8 +23,37 @@ pub struct Current {
     pub path: PathBuf,
     /// Embedded resources must stay inside this (see docview_core::sandbox).
     pub root: PathBuf,
+    /// Text files served to the renderer (AsciiDoc includes), recorded by the
+    /// doc:// protocol; reset on every load.
+    pub deps: BTreeSet<PathBuf>,
+    /// Dependencies the watcher currently covers (besides `path`).
+    watched_deps: BTreeSet<PathBuf>,
     /// Kept alive for live reload; dropping it stops watching.
-    _watcher: Option<notify::RecommendedWatcher>,
+    watcher: Option<notify::RecommendedWatcher>,
+}
+
+impl Current {
+    fn new(app: &AppHandle, path: PathBuf) -> Self {
+        let mut c = Current {
+            root: sandbox::document_root(&path),
+            path,
+            deps: BTreeSet::new(),
+            watched_deps: BTreeSet::new(),
+            watcher: None,
+        };
+        c.rewatch(app);
+        c
+    }
+
+    /// (Re)start watching the document plus its recorded dependencies.
+    fn rewatch(&mut self, app: &AppHandle) {
+        let files: Vec<PathBuf> = std::iter::once(self.path.clone()).chain(self.deps.iter().cloned()).collect();
+        let (app, doc) = (app.clone(), self.path.clone());
+        self.watcher = watch::watch_files(&files, move || reload_if_current(&app, &doc))
+            .map_err(|e| eprintln!("watch {}: {e}", self.path.display()))
+            .ok();
+        self.watched_deps = self.deps.clone();
+    }
 }
 
 pub struct AppState {
@@ -63,27 +93,28 @@ struct DocLoaded {
 pub fn open_document(app: &AppHandle, path: &Path, fragment: Option<String>, reload: bool) -> Result<(), String> {
     let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let state = app.state::<AppState>();
-    let doc = match document::load(&path) {
+    let mut doc = match document::load(&path) {
         Ok(d) => d,
         Err(e) => {
             let _ = app.emit("doc:error", &e);
             return Err(e);
         }
     };
-    if !reload {
-        let watcher = {
-            let app = app.clone();
-            let p = path.clone();
-            watch::watch_file(&path, move || reload_if_current(&app, &p))
-        };
-        let watcher = watcher.map_err(|e| eprintln!("watch {}: {e}", path.display())).ok();
-        *state.current.lock().unwrap() =
-            Some(Current { root: sandbox::document_root(&path), path: path.clone(), _watcher: watcher });
-        if !state.smoke {
-            state.settings.lock().unwrap().push_recent(&path);
-            state.save_settings();
-            menu::refresh_recent(app);
+    {
+        let mut current = state.current.lock().unwrap();
+        match current.as_mut() {
+            // Includes may have changed; the render records them afresh and
+            // the frontend then calls `watch_dependencies`.
+            Some(c) if reload && c.path == path => c.deps.clear(),
+            _ => *current = Some(Current::new(app, path.clone())),
         }
+        let root = &current.as_ref().unwrap().root;
+        doc.base = sandbox::url_base(root, &path);
+    }
+    if !reload && !state.smoke {
+        state.settings.lock().unwrap().push_recent(&path);
+        state.save_settings();
+        menu::refresh_recent(app);
     }
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_title(&format!("{} — docview", doc.name));
@@ -95,6 +126,9 @@ pub fn open_document(app: &AppHandle, path: &Path, fragment: Option<String>, rel
 fn reload_if_current(app: &AppHandle, path: &Path) {
     let is_current = app.state::<AppState>().current.lock().unwrap().as_ref().is_some_and(|c| c.path == path);
     if is_current {
+        if cfg!(debug_assertions) {
+            eprintln!("live reload: {}", path.display());
+        }
         let _ = open_document(app, path, None, true);
     }
 }
@@ -158,6 +192,21 @@ fn reload(app: AppHandle) {
     reload_current(&app);
 }
 
+/// Called after each render: start watching any include that render pulled in.
+#[tauri::command]
+fn watch_dependencies(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let mut current = state.current.lock().unwrap();
+    if let Some(c) = current.as_mut() {
+        if c.deps != c.watched_deps {
+            if cfg!(debug_assertions) {
+                eprintln!("watching {} dependencies", c.deps.len());
+            }
+            c.rewatch(&app);
+        }
+    }
+}
+
 #[tauri::command]
 fn save_view(app: AppHandle, view: ViewSettings) {
     let state = app.state::<AppState>();
@@ -215,6 +264,10 @@ struct SmokeReport {
     diagrams_failed: u32,
     images: u32,
     images_failed: u32,
+    #[serde(default)]
+    math: u32,
+    #[serde(default)]
+    math_failed: bool,
     messages: u32,
     text_chars: u32,
     user_agent: String,
@@ -225,7 +278,7 @@ fn smoke_report(app: AppHandle, report: SmokeReport) {
     if !app.state::<AppState>().smoke {
         return;
     }
-    let failed = !report.ok || report.diagrams_failed > 0 || report.images_failed > 0;
+    let failed = !report.ok || report.diagrams_failed > 0 || report.images_failed > 0 || report.math_failed;
     println!("{}", serde_json::to_string(&report).unwrap_or_default());
     app.exit(i32::from(failed));
 }
@@ -292,6 +345,7 @@ fn main() {
             show_open_dialog,
             reload,
             save_view,
+            watch_dependencies,
             open_link,
             smoke_report
         ])

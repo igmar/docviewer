@@ -1,7 +1,6 @@
 // Document images: local references load through the sandboxed doc://
-// protocol (Rust resolves them against the document); remote images are
-// not fetched.
-import { convertFileSrc } from '@tauri-apps/api/core';
+// protocol (resolved against the document's directory URL); remote images
+// are not fetched.
 
 export interface ImageStats {
   count: number;
@@ -11,7 +10,8 @@ export interface ImageStats {
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
-export async function loadImages(doc: HTMLElement, inTauri: boolean): Promise<ImageStats> {
+/** `baseUrl`: the document's directory, with trailing slash. */
+export async function loadImages(doc: HTMLElement, baseUrl: string): Promise<ImageStats> {
   const imgs = Array.from(doc.querySelectorAll<HTMLImageElement>('img')).filter((i) => !i.closest('.vw-diagram'));
   let remote = 0;
   const loading: Promise<boolean>[] = [];
@@ -27,7 +27,11 @@ export async function loadImages(doc: HTMLElement, inTauri: boolean): Promise<Im
       img.replaceWith(remotePlaceholder(img, src));
       continue;
     }
-    if (inTauri) img.src = convertFileSrc(src, 'doc');
+    try {
+      img.src = new URL(src, baseUrl).href;
+    } catch {
+      img.removeAttribute('src');
+    }
     loading.push(settled(img));
   }
   const results = await Promise.all(loading);
