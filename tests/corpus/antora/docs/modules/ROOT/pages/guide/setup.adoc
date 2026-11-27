@@ -1,0 +1,5 @@
+= Setup guide
+
+Back to xref:index.adoc[the start page] (pages-relative, as Antora resolves it).
+
+image::board.svg[Board,80]

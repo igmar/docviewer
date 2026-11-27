@@ -1,0 +1,12 @@
+= Antora sample page
+
+include::partial$intro.adoc[]
+
+image::board.svg[Board,120]
+
+[source,c]
+----
+include::example$hello.c[]
+----
+
+Cross-references: xref:guide/setup.adoc[the setup guide], xref:admin:users.adoc[user admin], xref:admin:users.adoc#roles[roles].

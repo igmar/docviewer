@@ -9,8 +9,9 @@ import {
   MemoryLogger,
   SyntaxHighlighter,
   SyntaxHighlighterBase,
+  TreeProcessor,
 } from '@asciidoctor/core';
-import { highlightCode } from '../highlight.ts';
+import { highlightCode, markLines, moveCalloutsIntoLines } from '../highlight.ts';
 import { ALL_NAMES, canonical } from '../diagrams/kinds.ts';
 
 export interface AdocMessage {
@@ -24,6 +25,8 @@ export interface AdocResult {
   html: string;
   messages: AdocMessage[];
   ms: number;
+  /** Document attributes the page needs after conversion. */
+  attributes: { bibtexFile?: string; bibtexStyle?: string; bibtexOrder?: string };
 }
 
 export interface AdocOptions {
@@ -102,26 +105,65 @@ class DocviewHighlighter extends HighlighterBase {
   handlesHighlighting() {
     return true;
   }
-  highlight(_node: unknown, source: string, lang: string | null) {
-    return highlightCode(source, lang);
+  highlight(_node: unknown, source: string, lang: string | null, opts: { highlightLines?: number[]; numberLines?: string | null }) {
+    // `linenums` and `highlight=2..4`: per-line rows (asciidoctor appends
+    // callouts at line ends, so lines stay one per \n).
+    return markLines(highlightCode(source, lang), {
+      numbers: !!opts?.numberLines,
+      highlight: opts?.highlightLines ?? [],
+    });
   }
   format(node: any, lang: string | null, opts: Record<string, unknown>) {
+    const numbered = node.hasOption?.('linenums');
+    const start = Number(node.getAttribute?.('start', 1)) || 1;
     return super.format(node, lang, {
       ...opts,
+      transformContent: moveCalloutsIntoLines,
       transform: (_pre: Record<string, string>, code: Record<string, string>) => {
-        code.class = `language-${lang ?? 'none'} hljs`;
+        code.class = `language-${lang ?? 'none'} hljs${numbered ? ' vw-linenums' : ''}`;
+        if (numbered && start > 1) code.style = `counter-reset: vw-line ${start - 1}`;
       },
     });
   }
 }
 (SyntaxHighlighter as any).register(DocviewHighlighter, 'docview');
 
+/** Attributes read from the parsed document (conversions are serialised). */
+let docAttributes: AdocResult['attributes'] = {};
+
+class DocviewTree extends (TreeProcessor as unknown as new (...args: any[]) => any) {
+  process(doc: any) {
+    // asciidoctor-tabs: `[tabs]` on an example block holding a dlist; the
+    // page turns it into tabs.
+    for (const b of doc.findBy({ context: 'example', traverseDocuments: true })) {
+      if (b.getStyle?.() === 'tabs') b.addRole('vw-tabs-src');
+    }
+    const attr = (n: string) => {
+      const v = doc.getAttribute(n);
+      return v == null ? undefined : String(v);
+    };
+    docAttributes = { bibtexFile: attr('bibtex-file'), bibtexStyle: attr('bibtex-style'), bibtexOrder: attr('bibtex-order') };
+  }
+}
+
 const registry = Extensions.create('docview', function (this: any) {
   for (const kind of ALL_NAMES) {
     this.block(diagramBlock(kind));
     this.blockMacro(diagramMacro(kind));
   }
+  this.treeProcessor(DocviewTree);
 });
+
+/**
+ * In an Antora tree (`modules/<m>/pages/…`), images live in the module's
+ * `images` directory: point `imagesdir` there unless the document sets it.
+ */
+function antoraImagesDir(baseUrl: string | undefined): string | undefined {
+  const m = baseUrl && /\/modules\/[^/]+\/pages((?:\/[^/]+)*)\/?$/.exec(new URL(baseUrl).pathname);
+  if (!m) return undefined;
+  const depth = m[1].split('/').filter(Boolean).length + 1;
+  return `${'../'.repeat(depth)}images@`;
+}
 
 // The logger is process-global, so conversions are serialised.
 let queue: Promise<unknown> = Promise.resolve();
@@ -138,6 +180,8 @@ async function convertOne(text: string, { name, baseUrl }: AdocOptions): Promise
   LoggerManager.setLogger(logger);
   const t0 = performance.now();
   let html: string;
+  docAttributes = {};
+  const imagesdir = antoraImagesDir(baseUrl);
   try {
     html = (await convert(text, {
       // With a doc:// base, 'safe' allows includes: asciidoctor resolves them
@@ -154,6 +198,7 @@ async function convertOne(text: string, { name, baseUrl }: AdocOptions): Promise
         docname: name.replace(/\.[^.]+$/, ''),
         // Cross-document xrefs keep pointing at .adoc files, which the viewer opens.
         relfilesuffix: '.adoc',
+        ...(imagesdir ? { imagesdir } : {}),
         // URL includes (our doc:// base). Remote URLs are blocked by the CSP.
         ...(baseUrl ? { 'allow-uri-read': '', 'docview-base': baseUrl } : {}),
       },
@@ -171,5 +216,5 @@ async function convertOne(text: string, { name, baseUrl }: AdocOptions): Promise
       file: loc?.getFile?.() ?? loc?.file,
     };
   });
-  return { html, messages, ms };
+  return { html, messages, ms, attributes: docAttributes };
 }

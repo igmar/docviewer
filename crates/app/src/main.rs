@@ -219,6 +219,22 @@ async fn render_diagram(kind: String, source: String) -> Result<String, String> 
 }
 
 /// Called after each render: start watching any include that render pulled in.
+/// The first `.bib` file next to the document (asciidoctor-bibtex's default
+/// when `bibtex-file` is not set), as a name relative to the document's folder.
+#[tauri::command]
+fn find_bibtex(app: AppHandle) -> Option<String> {
+    let dir = app.state::<AppState>().current.lock().unwrap().as_ref()?.path.parent()?.to_path_buf();
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.to_ascii_lowercase().ends_with(".bib"))
+        .collect();
+    names.sort();
+    names.into_iter().next()
+}
+
 #[tauri::command]
 fn watch_dependencies(app: AppHandle) {
     let state = app.state::<AppState>();
@@ -262,9 +278,19 @@ fn open_link(app: AppHandle, href: String) -> LinkOutcome {
             Err(e) => LinkOutcome::Error(format!("could not open {href}: {e}")),
         };
     }
-    let base = app.state::<AppState>().current.lock().unwrap().as_ref().and_then(|c| c.path.parent().map(Path::to_path_buf));
-    let Some(base) = base else { return LinkOutcome::Error("no document open".into()) };
+    let doc = app.state::<AppState>().current.lock().unwrap().as_ref().map(|c| c.path.clone());
+    let Some(base) = doc.as_deref().and_then(Path::parent).map(Path::to_path_buf) else {
+        return LinkOutcome::Error("no document open".into());
+    };
     let fragment = href.split_once('#').map(|(_, f)| sandbox::percent_decode(f)).filter(|f| !f.is_empty());
+    // Antora xrefs (`module:page.adoc`, pages-relative paths) in an Antora tree.
+    let target = sandbox::percent_decode(href.split('#').next().unwrap_or_default());
+    if let Some(path) = doc.as_deref().and_then(|d| docview_core::antora::resolve_xref(d, &target)).filter(|p| p.is_file()) {
+        return match open_document(&app, &path, fragment, false) {
+            Ok(()) => LinkOutcome::Opened,
+            Err(e) => LinkOutcome::Error(e),
+        };
+    }
     match sandbox::resolve(&base, &href) {
         Ok(path) if Format::detect(&path).is_some() => match open_document(&app, &path, fragment, false) {
             Ok(()) => LinkOutcome::Opened,
@@ -296,6 +322,11 @@ struct SmokeReport {
     math: u32,
     #[serde(default)]
     math_failed: bool,
+    /// Video/audio elements, and those that failed to load their metadata.
+    #[serde(default)]
+    media: u32,
+    #[serde(default)]
+    media_errors: Vec<String>,
     messages: u32,
     text_chars: u32,
     user_agent: String,
@@ -316,7 +347,7 @@ fn smoke_report(app: AppHandle, report: SmokeReport) {
         return;
     }
     let pdf_failed = report.pdf.as_ref().is_some_and(|p| p.get("ok") != Some(&serde_json::Value::Bool(true)));
-    let failed = !report.ok || report.diagrams_failed > 0 || report.images_failed > 0 || report.math_failed || pdf_failed;
+    let failed = !report.ok || report.diagrams_failed > 0 || report.images_failed > 0 || report.math_failed || pdf_failed || !report.media_errors.is_empty();
     println!("{}", serde_json::to_string(&report).unwrap_or_default());
     app.exit(i32::from(failed));
 }
@@ -384,6 +415,7 @@ fn main() {
             reload,
             save_view,
             watch_dependencies,
+            find_bibtex,
             render_diagram,
             print::print_document,
             print::export_pdf,

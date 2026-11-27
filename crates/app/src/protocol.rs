@@ -1,4 +1,6 @@
-//! `doc://` serves files referenced by the current document: images, and
+//! `doc://` serves files referenced by the current document: images, local
+//! video and audio (played from a blob: URL by the page: WebKitGTK's media
+//! player can't load custom schemes), and
 //! text for AsciiDoc `include::` (fetched by asciidoctor.js in the worker).
 //!
 //! The URL path is the file's path relative to the document root (see
@@ -28,6 +30,29 @@ fn image_mime(path: &std::path::Path) -> Option<&'static str> {
     })
 }
 
+/// Video and audio files larger than this are refused.
+const MEDIA_MAX: u64 = 256 * 1024 * 1024;
+
+fn media_mime(path: &std::path::Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "ogv" => "video/ogg",
+        "mov" => "video/quicktime",
+        "mkv" => "video/x-matroska",
+        "mp3" => "audio/mpeg",
+        "m4a" | "aac" => "audio/mp4",
+        "ogg" | "oga" => "audio/ogg",
+        "opus" => "audio/opus",
+        "wav" => "audio/wav",
+        "flac" => "audio/flac",
+        _ => return None,
+    })
+}
+
+type Failure = (StatusCode, String);
+
 pub fn serve(app: &AppHandle, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let builder = Response::builder()
         // The worker fetches includes cross-origin (tauri:// -> doc://).
@@ -36,7 +61,11 @@ pub fn serve(app: &AppHandle, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     if request.method() != Method::GET {
         return builder.status(StatusCode::METHOD_NOT_ALLOWED).body(Vec::new()).unwrap();
     }
-    match resolve(app, request) {
+    let result = resolve_path(app, request).and_then(|path| match media_mime(&path) {
+        Some(mime) => media(&path).map(|body| (body, mime)),
+        None => file(app, &path),
+    });
+    match result {
         Ok((body, mime)) => builder.status(StatusCode::OK).header(header::CONTENT_TYPE, mime).body(body).unwrap(),
         Err((status, message)) => {
             eprintln!("doc:// {}: {message}", request.uri());
@@ -45,13 +74,23 @@ pub fn serve(app: &AppHandle, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     }
 }
 
-fn resolve(app: &AppHandle, request: &Request<Vec<u8>>) -> Result<(Vec<u8>, &'static str), (StatusCode, String)> {
+fn media(path: &std::path::Path) -> Result<Vec<u8>, Failure> {
+    let len = std::fs::metadata(path).map(|m| m.len()).map_err(|e| (StatusCode::NOT_FOUND, e.to_string()))?;
+    if len > MEDIA_MAX {
+        return Err((StatusCode::PAYLOAD_TOO_LARGE, format!("{} is larger than {} MiB", path.display(), MEDIA_MAX >> 20)));
+    }
+    std::fs::read(path).map_err(|e| (StatusCode::NOT_FOUND, e.to_string()))
+}
+
+fn resolve_path(app: &AppHandle, request: &Request<Vec<u8>>) -> Result<std::path::PathBuf, Failure> {
     let state = app.state::<AppState>();
     let root = {
         let current = state.current.lock().unwrap();
         current.as_ref().ok_or((StatusCode::NOT_FOUND, "no document open".to_string()))?.root.clone()
     };
     let rel = sandbox::percent_decode(request.uri().path().trim_start_matches('/'));
+    // Antora resource IDs in include and image targets (`partial$x.adoc`).
+    let rel = docview_core::antora::resolve_resource_path(&rel).unwrap_or(rel);
     let path = sandbox::resolve_root_relative(&root, &rel).map_err(|e| {
         let status = match e {
             sandbox::SandboxError::OutsideRoot(_) | sandbox::SandboxError::NotAPath(_) => StatusCode::FORBIDDEN,
@@ -59,6 +98,13 @@ fn resolve(app: &AppHandle, request: &Request<Vec<u8>>) -> Result<(Vec<u8>, &'st
         };
         (status, e.to_string())
     })?;
+    Ok(path)
+}
+
+/// An image, or a text dependency (include) read whole.
+fn file(app: &AppHandle, path: &std::path::Path) -> Result<(Vec<u8>, &'static str), Failure> {
+    let state = app.state::<AppState>();
+    let path = path.to_path_buf();
     let len = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     if len > MAX_BYTES {
         return Err((StatusCode::PAYLOAD_TOO_LARGE, format!("{} is larger than {} MiB", path.display(), MAX_BYTES >> 20)));
@@ -84,6 +130,12 @@ mod tests {
     #[test]
     fn decodes_exactly_one_level() {
         assert_eq!(sandbox::percent_decode("img%2Fa%2520b.png"), "img/a%20b.png");
+    }
+
+    #[test]
+    fn media_types_by_extension() {
+        assert_eq!(media_mime(std::path::Path::new("clip.MP4")), Some("video/mp4"));
+        assert_eq!(media_mime(std::path::Path::new("notes.txt")), None);
     }
 
     #[test]

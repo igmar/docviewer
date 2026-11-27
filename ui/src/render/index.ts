@@ -9,6 +9,8 @@ export interface Rendered {
   html: string;
   converterMs: number;
   messages: Message[];
+  /** AsciiDoc document attributes the page uses (bibtex settings). */
+  attributes?: AdocResult['attributes'];
 }
 
 const worker = new Worker(new URL('./asciidoc.worker.ts', import.meta.url), { type: 'module' });
@@ -36,9 +38,34 @@ function renderAdoc(req: Omit<AdocRequest, 'id'>): Promise<AdocResult> {
  * handlers so a document cannot restyle or overlay the viewer.
  */
 function sanitize(html: string): string {
-  return DOMPurify.sanitize(html, {
+  return DOMPurify.sanitize(videoLinks(html), {
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'frame', 'object', 'embed', 'base', 'meta', 'link'],
     ADD_ATTR: ['target'],
+  });
+}
+
+/**
+ * Online videos (`video::id[youtube]`, `[vimeo]`) are embedded as iframes,
+ * which the viewer never loads: show a link that opens them in the browser.
+ */
+export function videoLinks(html: string): string {
+  return html.replace(/<iframe\b[^>]*?\bsrc="([^"]*)"[^>]*>\s*<\/iframe>/g, (_, raw: string) => {
+    const src = raw.replace(/&amp;/g, '&');
+    let href = src;
+    let label = 'Embedded video';
+    let m;
+    if ((m = /youtube(?:-nocookie)?\.com\/embed\/([\w-]+)/.exec(src))) {
+      href = `https://www.youtube.com/watch?v=${m[1]}`;
+      label = `YouTube video ${m[1]}`;
+    } else if ((m = /youtube(?:-nocookie)?\.com\/embed\/\?.*\blist=([\w-]+)/.exec(src))) {
+      href = `https://www.youtube.com/playlist?list=${m[1]}`;
+      label = `YouTube playlist ${m[1]}`;
+    } else if ((m = /player\.vimeo\.com\/video\/(\d+)/.exec(src))) {
+      href = `https://vimeo.com/${m[1]}`;
+      label = `Vimeo video ${m[1]}`;
+    }
+    const e = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    return `<a class="vw-video-link" href="${e(href)}"><span class="vw-video-play">▶</span> ${e(label)}<span class="vw-video-note">opens in the browser</span></a>`;
   });
 }
 
@@ -46,7 +73,7 @@ function sanitize(html: string): string {
 export async function render(doc: LoadedDocument, baseUrl: string | undefined): Promise<Rendered> {
   if (doc.format === 'asciidoc') {
     const r = await renderAdoc({ text: doc.text, name: doc.name, baseUrl });
-    return { html: sanitize(r.html), converterMs: r.ms, messages: r.messages };
+    return { html: sanitize(r.html), converterMs: r.ms, messages: r.messages, attributes: r.attributes };
   }
   return {
     html: doc.html ?? '',

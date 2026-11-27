@@ -42,8 +42,81 @@ export async function loadImages(doc: HTMLElement, baseUrl: string): Promise<Ima
     img.src = url;
     loading.push(settled(img));
   }
+  loadMedia(doc, baseUrl);
   const results = await Promise.all(loading);
   return { count: loading.length, failed: results.filter((ok) => !ok).length, remote };
+}
+
+/** Object URLs of the previous document's media, released on the next render. */
+let mediaUrls: string[] = [];
+let mediaLoading: Promise<unknown> = Promise.resolve();
+
+/** Settles when the current document's local media has been fetched. */
+export function mediaReady(): Promise<unknown> {
+  return mediaLoading;
+}
+
+/**
+ * Local video and audio: fetched through doc:// and played from a blob:
+ * URL (WebKitGTK's media player cannot load custom URI schemes). Remote
+ * media is not loaded and becomes a link instead.
+ */
+function loadMedia(doc: HTMLElement, baseUrl: string) {
+  mediaUrls.forEach((u) => URL.revokeObjectURL(u));
+  mediaUrls = [];
+  const jobs: Promise<unknown>[] = [];
+  for (const media of doc.querySelectorAll<HTMLMediaElement>('video, audio')) {
+    const srcs = [media, ...Array.from(media.querySelectorAll('source'))].filter((e) => e.hasAttribute('src'));
+    const remote = srcs.map((e) => e.getAttribute('src') ?? '').find((s) => SCHEME.test(s) || s.startsWith('//'));
+    if (remote) {
+      media.replaceWith(mediaLink(remote, 'opens in the browser'));
+      continue;
+    }
+    const poster = media.getAttribute('poster');
+    if (poster && !SCHEME.test(poster)) media.setAttribute('poster', new URL(poster, baseUrl).href);
+    else if (poster) media.removeAttribute('poster');
+    for (const e of srcs) {
+      let url: string;
+      try {
+        url = new URL(e.getAttribute('src')!, baseUrl).href;
+      } catch {
+        e.removeAttribute('src');
+        continue;
+      }
+      e.removeAttribute('src');
+      jobs.push(
+        fetch(url)
+          .then((res) => {
+            if (!res.ok) throw new Error(res.status === 413 ? 'too large to play here' : `HTTP ${res.status}`);
+            return res.blob();
+          })
+          .then((blob) => {
+            const obj = URL.createObjectURL(blob);
+            mediaUrls.push(obj);
+            e.setAttribute('src', obj);
+            if (e !== media) media.load();
+          })
+          .catch((err: Error) => {
+            media.classList.add('vw-media-failed');
+            media.title = `${decodeURIComponent(new URL(url).pathname)}: ${err.message}`;
+          }),
+      );
+    }
+    media.preload = 'metadata';
+  }
+  mediaLoading = Promise.all(jobs);
+}
+
+function mediaLink(href: string, note: string): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.className = 'vw-video-link';
+  a.href = href;
+  a.append(
+    Object.assign(document.createElement('span'), { className: 'vw-video-play', textContent: '▶' }),
+    ` ${href} `,
+    Object.assign(document.createElement('span'), { className: 'vw-video-note', textContent: note }),
+  );
+  return a;
 }
 
 /** Resolves true when loaded, false when broken (marked for styling). */

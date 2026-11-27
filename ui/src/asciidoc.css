@@ -86,6 +86,12 @@
   letter-spacing: 0.04em;
 }
 #vw-doc .admonitionblock td.icon [class^='fa icon-']::before { content: attr(title); font-style: normal; }
+/* Admonition labels and checklist boxes are text, not Font Awesome glyphs. */
+#vw-doc .admonitionblock td.icon i.fa,
+#vw-doc .ulist.checklist i.fa { font-family: inherit; font-weight: 600; -webkit-font-smoothing: auto; }
+#vw-doc .ulist.checklist i.fa { font-weight: normal; }
+/* icon:name[] (Font Awesome Free, bundled) */
+#vw-doc span.icon > .fa { color: inherit; }
 #vw-doc .admonitionblock td.icon .title { font-style: normal; color: inherit; margin: 0; }
 #vw-doc .admonitionblock td.content { padding: 6px 12px; }
 #vw-doc .admonitionblock td.content > :first-child { margin-top: 0; }
@@ -197,3 +203,14 @@ mjx-container[display='true'] { display: block; overflow-x: auto; overflow-y: hi
 .hljs-deletion { color: var(--caution); }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 700; }
+
+/* Asciidoctor's built-in colour roles ([.red]#text#, icon:x[role=red]) */
+#vw-doc .aqua { color: #00bfbf; } #vw-doc .black { color: #000; } #vw-doc .blue { color: #0000bf; }
+#vw-doc .fuchsia { color: #bf00bf; } #vw-doc .gray { color: #606060; } #vw-doc .green { color: #008000; }
+#vw-doc .lime { color: #00bf00; } #vw-doc .maroon { color: #600000; } #vw-doc .navy { color: #000060; }
+#vw-doc .olive { color: #606000; } #vw-doc .purple { color: #600060; } #vw-doc .red { color: #bf0000; }
+#vw-doc .silver { color: #909090; } #vw-doc .teal { color: #006060; } #vw-doc .white { color: #bfbfbf; }
+#vw-doc .yellow { color: #bfbf00; }
+#vw-doc .aqua-background { background: #00fafa; } #vw-doc .blue-background { background: #0000fa; }
+#vw-doc .green-background { background: #00fa00; } #vw-doc .red-background { background: #fa0000; }
+#vw-doc .yellow-background { background: #fafa00; } #vw-doc .gray-background { background: #7d7d7d; }

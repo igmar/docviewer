@@ -420,6 +420,30 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | 35 unit tests in `crates/core`. `tests/corpus/github.md` and `dialects.md` checked in the browser preview (both themes, tab switching, rotating a model) and in WebKitGTK with the smoke mode and a PDF export; both added to CI.
 |===
 
+== 6i. v2-M3 results: AsciiDoc extensions (2026-11-27)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Icons
+| Font Awesome Free 7.3.1 bundled (fonts OFL, icons CC BY 4.0, code MIT) with its v4 shims, so asciidoctor's `fa fa-heart` class names work; sizes, `fw`, `spin` and roles too. Admonitions keep their text labels. Asciidoctor's colour roles (`red`, `blue`, … and `*-background`) are styled.
+| Line numbers and emphasis
+| `linenums` (with `start=`) and `highlight=2..4` in our highlighter: each line becomes a grid row whose number is a CSS counter (never copied), as asciidoctor.js 4's own build mode does; callouts are moved back inside their line. The markup and CSS (`markLines` in `highlight.ts`) are ready for Sphinx's `:linenos:` / `:emphasize-lines:` in M4.
+| Tabs
+| asciidoctor-tabs syntax (`[tabs]` on an example block with a dlist) becomes the shared tab component from M2; print shows every tab.
+| Video and audio
+| Local `video::` / `audio::` play in the page. WebKitGTK's GStreamer player cannot load custom URI schemes (FormatError), so the page fetches the file through `doc://` and plays it from a `blob:` URL (CSP `media-src blob:`); files over 256 MiB are refused. YouTube and Vimeo embeds, and remote media, become links that open in the browser.
+| Antora
+| In a `modules/<module>/pages/` tree: `include::partial$…[]`, `example$`, `image$` and other family IDs (with `module:` and `component:` prefixes) are resolved by the `doc://` handler; images default to the module's `images` directory; xrefs such as `module:page.adoc`, `component:module:page.adoc` and pages-relative paths open the right file. Another component is looked for in a sibling directory with its name (no playbook).
+| Bibtex
+| asciidoctor-bibtex syntax: `cite:[key]`, `cite:[key(12)]`, `citenp:[]`, `bibliography::[]`, `:bibtex-file:` (default: the first `.bib` next to the document), `:bibtex-style:` (numeric IEEE-like by default; `apa`, `chicago-author-date`, `harvard` give author–date) and `:bibtex-order:`. Own BibTeX parser (`@string`, `#`, month macros, LaTeX accents, `and`-separated names with particles); unknown keys are marked and listed as problems.
+| Verified
+| `tests/corpus/asciidoc/extensions.adoc` and an Antora sample (`tests/corpus/antora`) render in WebKitGTK in smoke mode, which now also checks that every video/audio loads its metadata; the sample exports to PDF with every tab and the reference list. 248/250 of the AsciiDoc corpus still match Ruby asciidoctor's structure (unchanged). New unit tests for the Antora resolver and the BibTeX parser and formatter.
+| Not covered by automated tests
+| Clicking Antora xrefs (the resolver is unit-tested; the click goes through `open_link`). Seeking in long videos (the whole file is fetched first).
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
@@ -485,7 +509,7 @@ from GitHub's documentation as served on 2026-11-27.
 | A GitHub-parity sample renders the same features as on github.com; an "other dialects" sample renders the non-GitHub ones.
 
 | v2-M3 AsciiDoc extensions (≈1 wk)
-| Bundled Font Awesome Free (icons CC BY 4.0, fonts OFL, code MIT; v4 class names as asciidoctor emits them). Source line numbers and line highlighting, shared with RST. `[tabs]`. Local video/audio through `doc://` (media types, range requests); online videos become link cards. Antora xrefs resolved best-effort. Bibtex citations.
+| Bundled Font Awesome Free (icons CC BY 4.0, fonts OFL, code MIT; v4 class names as asciidoctor emits them). Source line numbers and line highlighting, shared with RST. `[tabs]`. Local video/audio through `doc://` (played from `blob:` URLs, see 6i); online videos become link cards. Antora xrefs resolved best-effort. Bibtex citations.
 | A sample with every item renders in WebKitGTK; no regression in the 250-file corpus comparison.
 
 | v2-M4 Sphinx extensions (≈1.5 wk)
@@ -510,7 +534,7 @@ Tabs or multi-window, side-by-side source view, Sphinx-project mode (`toctree` n
 . *Maps* (`geojson` / `topojson`): offline shapes only, or an opt-in online base map (OpenStreetMap tiles; sends map requests to a third party)?
 . *Tier C:* local tools, a self-hosted Kroki URL, or both?
 . *MyST Markdown* (Sphinx-flavoured Markdown: ```` ```{note} ```` directives, `{role}` syntax): in v2 or later?
-. *Bibtex citations* in AsciiDoc and RST: needed?
+. *Bibtex citations* in AsciiDoc and RST: needed? (AsciiDoc done in v2-M3, small and self-contained; RST in M4 unless you say otherwise.)
 
 .v1
 

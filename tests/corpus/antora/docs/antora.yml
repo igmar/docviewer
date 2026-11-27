@@ -1,0 +1,5 @@
+name: docs
+version: ~
+title: Antora sample
+nav:
+- modules/ROOT/nav.adoc

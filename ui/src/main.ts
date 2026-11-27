@@ -2,17 +2,19 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { renderDiagrams } from './diagrams/registry.ts';
-import { render } from './render/index.ts';
+import { render, type Rendered } from './render/index.ts';
 import { View } from './app/view.ts';
 import { Outline } from './app/outline.ts';
 import { routeLinks, scrollToFragment } from './app/links.ts';
-import { loadImages } from './app/images.ts';
+import { loadImages, mediaReady } from './app/images.ts';
 import { Find } from './app/find.ts';
 import { About } from './app/about.ts';
 import { applyExtras } from './app/extras.ts';
 import { annotateLinksForPrint, exportPdf, printDocument } from './app/print.ts';
 import { highlightBlocks } from './highlight.ts';
 import type { DocLoaded, LoadedDocument, Message, UiInit } from './types.ts';
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import '@fortawesome/fontawesome-free/css/v4-shims.min.css';
 import './style.css';
 import './asciidoc.css';
 import './rst.css';
@@ -63,6 +65,10 @@ async function show({ doc, fragment, reload }: DocLoaded) {
 
   docEl.innerHTML = r.html;
   applyExtras(docEl);
+  if (r.attributes && /\b(cite(np)?:\[|bibliography::\[\])/.test(r.html)) {
+    await bibliography(docEl, base, r);
+    if (gen !== generation) return;
+  }
   highlightBlocks(docEl);
   const [diagrams, images, math] = await Promise.all([renderDiagrams(docEl, base), loadImages(docEl, base), typesetMath()]);
   if (gen !== generation) return;
@@ -85,6 +91,24 @@ async function show({ doc, fragment, reload }: DocLoaded) {
   showProblems(r.messages, doc.name);
   if (reload) notify(`Reloaded ${doc.name}`);
   if (smoke) void report(doc, { ...r, total, diagrams, images, math });
+}
+
+/** asciidoctor-bibtex citations: load the .bib, then format in place. */
+async function bibliography(doc: HTMLElement, base: string, r: Rendered) {
+  const { applyBibliography } = await import('./app/bibtex.ts');
+  let file = r.attributes?.bibtexFile;
+  if (!file && inTauri) file = (await invoke<string | null>('find_bibtex')) ?? undefined;
+  let bib = '';
+  try {
+    if (!file) throw new Error('no .bib file next to the document (set :bibtex-file:)');
+    const res = await fetch(new URL(file, base));
+    if (!res.ok) throw new Error(`cannot read ${file} (${res.status})`);
+    bib = await res.text();
+  } catch (e) {
+    r.messages.push({ severity: 'WARN', text: `bibliography: ${(e as Error).message}` });
+  }
+  const out = applyBibliography(doc, { bib, style: r.attributes?.bibtexStyle, order: r.attributes?.bibtexOrder });
+  for (const key of out.missing) r.messages.push({ severity: 'WARN', text: `citation to unknown bibliography entry "${key}"` });
 }
 
 /** The document's directory as a URL with trailing slash: doc:// in the app. */
@@ -137,7 +161,35 @@ problemsBtn.addEventListener('click', () => {
 });
 
 /** Smoke mode: report what rendered, then Rust exits (see smoke_report). */
+/** Smoke mode: wait until each video/audio has its metadata (or fails). */
+async function checkMedia(): Promise<{ count: number; failed: string[] }> {
+  await mediaReady();
+  const media = Array.from(docEl.querySelectorAll<HTMLMediaElement>('video, audio'));
+  const failed: string[] = [];
+  await Promise.all(
+    media.map(
+      (m) =>
+        new Promise<void>((resolve) => {
+          let settled = false;
+          const done = (ok: boolean) => {
+            if (settled) return;
+            settled = true;
+            if (!ok) failed.push(`${m.title || m.currentSrc || m.src}: ${m.error?.message || m.error?.code || 'no metadata'}`);
+            resolve();
+          };
+          if (m.readyState >= 1) return done(true);
+          m.addEventListener('loadedmetadata', () => done(true), { once: true });
+          m.addEventListener('error', () => done(false), { once: true });
+          setTimeout(() => done(m.readyState >= 1), 10000);
+          m.load();
+        }),
+    ),
+  );
+  return { count: media.length, failed };
+}
+
 async function report(doc: LoadedDocument, r: Record<string, any> | null) {
+  const media = r ? await checkMedia() : { count: 0, failed: [] };
   let pdf: Record<string, unknown> | undefined;
   if (r && smokePdf) {
     try {
@@ -160,6 +212,8 @@ async function report(doc: LoadedDocument, r: Record<string, any> | null) {
       images_failed: r?.images.failed ?? 0,
       math: r?.math.count ?? 0,
       math_failed: Boolean(r?.math.failed),
+      media: media.count,
+      media_errors: media.failed,
       messages: r?.messages.length ?? 0,
       text_chars: docEl.textContent?.length ?? 0,
       user_agent: navigator.userAgent,

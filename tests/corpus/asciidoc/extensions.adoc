@@ -1,0 +1,78 @@
+= AsciiDoc extensions sample
+:toc:
+
+== Icons
+
+Font Awesome icons: icon:heart[role=red] icon:github[2x] icon:check[fw] icon:bolt[] icon:cog[spin].
+Admonitions keep their text labels:
+
+TIP: Icons come from the bundled Font Awesome Free.
+
+== Line numbers and highlighted lines
+
+[source,verilog,linenums,highlight=2..3]
+----
+module counter(input clk, output reg [3:0] q);
+  always @(posedge clk) // <1>
+    q <= q + 1;         // <2>
+endmodule
+----
+<1> Rising edge.
+<2> Increment.
+
+[source,python,highlight=2]
+----
+def f(x):
+    return x * 2  # highlighted
+----
+
+[source,rust,linenums,start=10]
+----
+/* a block comment
+   spanning two lines */
+fn main() {}
+----
+
+== Tabs
+
+[tabs]
+====
+Rust::
++
+[source,rust]
+----
+fn main() { println!("hi"); }
+----
+
+Python::
++
+[source,python]
+----
+print("hi")
+----
+
+Shell:: Plain text in the third tab.
+====
+
+== Video and audio
+
+.A local video
+video::media/clip.webm[width=320]
+
+.A local sound
+audio::media/tone.ogg[]
+
+.Online videos become links
+video::dQw4w9WgXcQ[youtube]
+
+video::76979871[vimeo]
+
+== Citations
+
+The TeX book cite:[knuth1984] and logical clocks cite:[lamport1978(560)].
+Several at once cite:[goedel2003, knuth1984]; no parentheses: citenp:[lamport1978].
+
+[bibliography]
+== References
+
+bibliography::[]

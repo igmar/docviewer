@@ -372,3 +372,30 @@ body:not(.vw-no-outline) #vw-app:has(#vw-outline:not(.vw-empty-outline)) #vw-doc
 .vw-about-text pre { white-space: pre-wrap; max-height: 40vh; }
 #vw-about footer { padding: 10px 20px; border-top: 1px solid var(--border); text-align: right; }
 .vw-about-close { font: inherit; padding: 4px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; }
+
+/* Source line numbers and emphasised lines (AsciiDoc linenums/highlight, Sphinx linenos/emphasize-lines) */
+pre code.vw-linenums { display: grid; grid-template-columns: auto 1fr; counter-reset: vw-line; }
+pre code.vw-linenums .vw-ln {
+  counter-increment: vw-line; grid-column: 1; text-align: right; padding: 0 0.8ch 0 0;
+  border-right: 1px solid var(--border); color: var(--muted); -webkit-user-select: none; user-select: none;
+}
+pre code.vw-linenums .vw-ln::before { content: counter(vw-line); }
+pre code.vw-linenums .vw-line { grid-column: 2; padding-left: 0.8ch; }
+pre code:not(.vw-linenums) .vw-line.vw-hl { display: inline-block; min-width: 100%; }
+pre .vw-hl { background: color-mix(in srgb, #f2c500 24%, transparent); }
+
+/* Online videos: a link instead of an embedded player */
+a.vw-video-link {
+  display: inline-flex; align-items: center; gap: 0.5em; padding: 10px 14px; margin: 0.3em 0;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--panel); text-decoration: none;
+}
+.vw-video-play { font-size: 1.2em; }
+.vw-video-note { color: var(--muted); font-size: 0.85em; margin-left: 0.5em; }
+#vw-doc video, #vw-doc audio { max-width: 100%; }
+
+/* Bibliography (asciidoctor-bibtex syntax) */
+a.vw-cite { text-decoration: none; }
+a.vw-cite-missing { color: var(--err-fg); background: var(--err-bg); border-radius: 3px; padding: 0 3px; }
+.vw-bibliography p { margin: 0.4em 0; padding-left: 2.6em; text-indent: -2.6em; }
+.vw-bibliography.vw-bib-author-date p { padding-left: 1.6em; text-indent: -1.6em; }
+.vw-bib-num { display: inline-block; min-width: 2.2em; text-indent: 0; }

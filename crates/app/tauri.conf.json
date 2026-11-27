@@ -19,6 +19,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: doc: http://doc.localhost",
         "font-src": "'self' data:",
+        "media-src": "'self' blob: doc: http://doc.localhost",
         "worker-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost doc: http://doc.localhost",
         "object-src": "'none'",

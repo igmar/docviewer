@@ -43,3 +43,56 @@ export function highlightBlocks(root: HTMLElement): number {
   }
   return n;
 }
+
+/**
+ * Re-emit highlighted HTML so every line is a self-contained run of spans
+ * (highlight.js spans may cross lines: block comments, multi-line strings).
+ */
+export function splitSpansPerLine(html: string): string {
+  const stack: string[] = [];
+  let out = '';
+  for (const m of html.matchAll(/(<span\b[^>]*>)|(<\/span>)|([^<]+)/g)) {
+    if (m[1]) {
+      stack.push(m[1]);
+      out += m[1];
+    } else if (m[2]) {
+      stack.pop();
+      out += m[2];
+    } else {
+      const parts = m[3].split('\n');
+      out += parts.map((p, i) => (i > 0 ? '</span>'.repeat(stack.length) + '\n' + stack.join('') : '') + p).join('');
+    }
+  }
+  return out;
+}
+
+/**
+ * Line numbers and emphasised lines (AsciiDoc `linenums` / `highlight=`,
+ * RST `:linenos:` / `:emphasize-lines:`). Numbered code becomes grid rows
+ * `<span class="vw-ln"></span><span class="vw-line">…</span>` (the number is
+ * a CSS counter, never copied); emphasis alone wraps the line in
+ * `<span class="vw-line vw-hl">`. Lines stay one per \n.
+ */
+export function markLines(html: string, opts: { numbers: boolean; highlight: number[] }): string {
+  const hl = new Set(opts.highlight);
+  if (!opts.numbers && hl.size === 0) return html;
+  const trailing = html.endsWith('\n');
+  const lines = splitSpansPerLine(trailing ? html.slice(0, -1) : html).split('\n');
+  const out = lines.map((line, i) => {
+    const cls = hl.has(i + 1) ? 'vw-line vw-hl' : 'vw-line';
+    if (opts.numbers) return `<span class="vw-ln"></span><span class="${cls}">${line}</span>`;
+    return hl.has(i + 1) ? `<span class="${cls}">${line}</span>` : line;
+  });
+  return out.join('\n') + (trailing ? '\n' : '');
+}
+
+/** asciidoctor appends callouts after a line's closing tag; move them inside. */
+export function moveCalloutsIntoLines(content: string): string {
+  return content
+    .split('\n')
+    .map((line) => {
+      const m = /^(.*<span class="vw-line[ "].*)<\/span>(.+)$/.exec(line);
+      return m && m[2].includes('class="conum"') ? `${m[1]}${m[2]}</span>` : line;
+    })
+    .join('\n');
+}

@@ -8,8 +8,38 @@
 
 export function applyExtras(doc: HTMLElement) {
   themedImages(doc);
+  asciidocTabs(doc);
   tabs(doc);
   tocs(doc);
+}
+
+/**
+ * asciidoctor-tabs syntax, `[tabs]` on an example block holding a dlist
+ * (marked `vw-tabs-src` by the converter): each term is a tab title, its
+ * description the tab content.
+ */
+function asciidocTabs(doc: HTMLElement) {
+  for (const ex of doc.querySelectorAll<HTMLElement>('.exampleblock.vw-tabs-src')) {
+    const dl = ex.querySelector(':scope > .content > .dlist > dl');
+    if (!dl) continue;
+    const group = document.createElement('div');
+    group.className = 'vw-tabs';
+    if (ex.id) group.id = ex.id;
+    const title = ex.querySelector(':scope > .title');
+    if (title) group.append(title);
+    let panel: HTMLElement | null = null;
+    for (const child of Array.from(dl.children)) {
+      if (child.tagName === 'DT') {
+        panel = document.createElement('div');
+        panel.className = 'vw-tab';
+        panel.dataset.title = (child.textContent ?? '').trim();
+        group.append(panel);
+      } else if (child.tagName === 'DD' && panel) {
+        panel.append(...Array.from(child.childNodes));
+      }
+    }
+    ex.replaceWith(group);
+  }
 }
 
 function tabs(doc: HTMLElement) {
