@@ -4,7 +4,7 @@ Read-only desktop viewer for AsciiDoc, reStructuredText and Markdown, with
 embedded diagrams (WaveDrom first). Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
-Status: **M4 done** (Linux). AsciiDoc with includes, images, math (MathJax), syntax
+Status: **M5 done — v1 feature-complete on Linux**. AsciiDoc with includes, images, math (MathJax), syntax
 highlighting and callouts; reStructuredText via our own parser (docutils plus common
 Sphinx directives and roles); GitHub-flavoured Markdown. Diagrams in all three formats:
 WaveDrom, Mermaid, Graphviz, svgbob, ditaa (approximated), pikchr, Vega, Vega-Lite,
@@ -14,9 +14,11 @@ light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are
 | Keys | Action |
 |------|--------|
 | Ctrl+O / Ctrl+R / Ctrl+Q | Open, Reload, Quit |
+| Ctrl+F, F3 / Shift+F3 | Find in document, next / previous |
 | Ctrl+B | Toggle the outline |
 | Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel | Zoom |
 | View → Theme | System / Light / Dark |
+| Help → About | Version and third-party licences |
 
 ## Layout
 
@@ -27,6 +29,17 @@ light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are
 | `crates/app` | Tauri v2 shell: menu, open/recent, live reload, `doc://` protocol, link routing |
 | `ui/` | TypeScript + Vite frontend: asciidoctor.js worker, diagrams, outline, view settings |
 | `tests/corpus` | Sample documents per feature |
+
+## Install (Linux)
+
+CI builds `.deb`, `.rpm` and AppImage packages (artifact `docview-ubuntu-24.04`).
+The packages register docview as a viewer for Markdown, reStructuredText and
+AsciiDoc (including a `text/x-asciidoc` MIME type, which shared-mime-info lacks).
+
+```bash
+sudo dnf install ./docview-0.1.0-1.x86_64.rpm       # Fedora
+sudo apt install ./docview_0.1.0_amd64.deb          # Debian/Ubuntu
+```
 
 ## Prerequisites
 
@@ -46,10 +59,10 @@ cd ui && npm ci
 TAURI_APP_PATH=../crates/app npx tauri dev -- -- "$PWD/../tests/corpus/wavedrom.adoc"
 ```
 
-Or a release binary:
+Or a release build with packages:
 
 ```bash
-cd ui && TAURI_APP_PATH=../crates/app npx tauri build --no-bundle
+cd ui && TAURI_APP_PATH=../crates/app npx tauri build --bundles deb,rpm
 ../target/release/docview ../tests/corpus/basic.rst
 ```
 
@@ -71,4 +84,7 @@ cargo run -p docview-core --example diagram KIND FILE   # svgbob / ditaa / pikch
 python3 -I crates/rst/scripts/compare_docutils.py FILELIST   # text/structure diff against docutils
                                                              # (needs: cargo build --release -p docview-rst --example rst2html)
 DOCVIEW_SMOKE=1 target/release/docview FILE   # render in the real webview, print JSON, exit 1 on failure
+DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_FIND=text ...    # ... and also exercise find-in-page
+python3 -I tests/stress/generate.py DIR 5       # 5 MB stress documents in all three formats
+npm --prefix ui run licenses                    # regenerate the third-party licence list
 ```

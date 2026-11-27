@@ -113,7 +113,51 @@ body {
 }
 #vw-outline a:hover { background: var(--border); }
 #vw-outline a.vw-active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+#vw-main { flex: 1; min-width: 0; position: relative; display: flex; }
 #vw-content { flex: 1; min-width: 0; overflow: auto; overflow-anchor: none; padding: 24px 32px 48px; }
+#vw-doc:focus { outline: none; }
+#vw-find {
+  position: absolute;
+  top: 8px;
+  right: 20px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  font-size: 13px;
+}
+#vw-find[hidden] { display: none; }
+#vw-find input {
+  width: 16em;
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+#vw-find[data-state='none'] input { border-color: var(--caution); }
+#vw-find .vw-find-count { min-width: 5.5em; color: var(--muted); text-align: center; white-space: nowrap; }
+#vw-find button {
+  font: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+#vw-find button:hover { border-color: var(--border); background: var(--bg); }
+#vw-doc mark.vw-find { background-color: #ffe58a; color: #1d1d1f; border-radius: 2px; padding: 0; }
+#vw-doc mark.vw-find.vw-find-current { background-color: #ff9632; }
+::highlight(vw-find) { background-color: #ffe58a; color: #1d1d1f; }
+::highlight(vw-find-current) { background-color: #ff9632; color: #1d1d1f; }
 #vw-doc { max-width: 60rem; margin: 0 auto; }
 #vw-status {
   flex: none;
@@ -229,3 +273,54 @@ body:not(.vw-no-outline) #vw-app:has(#vw-outline:not(.vw-empty-outline)) #vw-doc
   border-radius: 4px;
   padding: 2px 8px;
 }
+
+/* --- About box ------------------------------------------------------------- */
+#vw-about {
+  width: min(760px, 92vw);
+  max-height: 86vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  display: none;
+  flex-direction: column;
+}
+#vw-about[open] { display: flex; }
+#vw-about::backdrop { background: rgb(0 0 0 / 0.35); }
+#vw-about header { padding: 16px 20px 8px; }
+#vw-about header h2 { margin: 0 0 4px; }
+#vw-about header p { margin: 2px 0; font-size: 14px; }
+.vw-about-muted { color: var(--muted); }
+#vw-about input[type='search'] {
+  margin: 4px 20px 8px;
+  font: inherit;
+  font-size: 14px;
+  padding: 4px 8px;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.vw-about-list { list-style: none; margin: 0; padding: 0 12px; overflow: auto; flex: 1; border-top: 1px solid var(--border); }
+.vw-about-row {
+  display: grid;
+  grid-template-columns: minmax(10em, 2fr) minmax(5em, 1fr) minmax(8em, 2fr) 4em;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.vw-about-row:hover { background: var(--panel); }
+.vw-about-version, .vw-about-eco { color: var(--muted); }
+.vw-about-text { padding: 0 8px 8px; font-size: 12px; }
+.vw-about-text pre { white-space: pre-wrap; max-height: 40vh; }
+#vw-about footer { padding: 10px 20px; border-top: 1px solid var(--border); text-align: right; }
+.vw-about-close { font: inherit; padding: 4px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; }

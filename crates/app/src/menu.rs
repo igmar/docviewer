@@ -27,6 +27,15 @@ pub fn build(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<(Menu<tauri::
         .item(&MenuItemBuilder::with_id("quit", "Quit").accelerator("CmdOrCtrl+Q").build(app)?)
         .build()?;
 
+    let edit = SubmenuBuilder::new(app, "Edit")
+        .item(&tauri::menu::PredefinedMenuItem::copy(app, None)?)
+        .item(&tauri::menu::PredefinedMenuItem::select_all(app, None)?)
+        .separator()
+        .item(&MenuItemBuilder::with_id("view:find", "Find…").accelerator("CmdOrCtrl+F").build(app)?)
+        .item(&MenuItemBuilder::with_id("view:find-next", "Find Next").accelerator("F3").build(app)?)
+        .item(&MenuItemBuilder::with_id("view:find-prev", "Find Previous").accelerator("Shift+F3").build(app)?)
+        .build()?;
+
     let theme = SubmenuBuilder::new(app, "Theme")
         .item(&MenuItemBuilder::with_id("view:theme-system", "System").build(app)?)
         .item(&MenuItemBuilder::with_id("view:theme-light", "Light").build(app)?)
@@ -43,7 +52,11 @@ pub fn build(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<(Menu<tauri::
         .item(&theme)
         .build()?;
 
-    Ok((MenuBuilder::new(app).item(&file).item(&view).build()?, recent_menu))
+    let help = SubmenuBuilder::new(app, "Help")
+        .item(&MenuItemBuilder::with_id("view:about", "About docview").build(app)?)
+        .build()?;
+
+    Ok((MenuBuilder::new(app).item(&file).item(&edit).item(&view).item(&help).build()?, recent_menu))
 }
 
 fn fill_recent(app: &AppHandle, menu: &Submenu<tauri::Wry>, recent: &[PathBuf]) -> tauri::Result<()> {

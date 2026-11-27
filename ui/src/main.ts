@@ -7,6 +7,8 @@ import { View } from './app/view.ts';
 import { Outline } from './app/outline.ts';
 import { routeLinks, scrollToFragment } from './app/links.ts';
 import { loadImages } from './app/images.ts';
+import { Find } from './app/find.ts';
+import { About } from './app/about.ts';
 import { highlightBlocks } from './highlight.ts';
 import type { DocLoaded, LoadedDocument, Message, UiInit } from './types.ts';
 import './style.css';
@@ -23,7 +25,11 @@ const problemsEl = document.getElementById('vw-problems')!;
 const noticeEl = document.getElementById('vw-status-notice')!;
 const view = new View(docEl, (v) => inTauri && void invoke('save_view', { view: v }));
 const outline = new Outline(document.getElementById('vw-outline')!, scroller, docEl);
+const findBar = document.getElementById('vw-find')!;
+const about = new About();
+const find = new Find(findBar, findBar.querySelector('input')!, findBar.querySelector('.vw-find-count')!, docEl);
 let smoke = false;
+let smokeFind: string | null = null;
 
 let noticeTimer = 0;
 function notify(message: string, sticky = false) {
@@ -58,6 +64,7 @@ async function show({ doc, fragment, reload }: DocLoaded) {
   if (inTauri) void invoke('watch_dependencies');
   outline.rebuild();
   scroller.scrollTop = keepScroll;
+  find.refresh();
   if (fragment && !scrollToFragment(docEl, fragment)) notify(`No target for #${fragment}`);
   if (!reload) noticeEl.textContent = '';
 
@@ -142,12 +149,47 @@ function report(doc: LoadedDocument, r: Record<string, any> | null) {
       messages: r?.messages.length ?? 0,
       text_chars: docEl.textContent?.length ?? 0,
       user_agent: navigator.userAgent,
+      // Web platform features the viewer relies on.
+      capabilities: [
+        'CSS.highlights' in window.CSS ? 'css-highlights' : '',
+        typeof Element.prototype.checkVisibility === 'function' ? 'check-visibility' : '',
+        typeof WebAssembly === 'object' ? 'wasm' : '',
+      ].filter(Boolean),
+      find: r && smokeFind ? find.selfTest(smokeFind) : undefined,
     },
   });
 }
 
 // --- Wiring -----------------------------------------------------------------
 routeLinks(docEl, notify);
+
+/** Menu actions forwarded by Rust (`view` event). */
+function handleAction(action: string) {
+  switch (action) {
+    case 'find':
+      return find.open();
+    case 'find-next':
+      return find.step(1);
+    case 'find-prev':
+      return find.step(-1);
+    case 'about':
+      return void about.open();
+    default:
+      return view.handle(action);
+  }
+}
+
+// The native menu owns these shortcuts in the app; in the browser preview
+// there is no menu, so handle them here.
+if (!inTauri) {
+  window.addEventListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'f') handleAction('find');
+    else if (e.key === 'F3') handleAction(e.shiftKey ? 'find-prev' : 'find-next');
+    else return;
+    e.preventDefault();
+  });
+}
 
 // Ctrl/Cmd + wheel zooms the document.
 window.addEventListener(
@@ -170,7 +212,7 @@ async function start() {
     notify(e.payload, true);
     if (smoke) void invoke('smoke_report', { report: { name: '', format: '', ok: false, convert_ms: 0, total_ms: 0, diagrams: 0, diagrams_failed: 0, images: 0, images_failed: 0, messages: 0, text_chars: 0, user_agent: navigator.userAgent } });
   });
-  await listen<{ action: string }>('view', (e) => view.handle(e.payload.action));
+  await listen<{ action: string }>('view', (e) => handleAction(e.payload.action));
   await getCurrentWebview().onDragDropEvent((e) => {
     if (e.payload.type === 'drop' && e.payload.paths.length > 0) {
       void invoke('open_path', { path: e.payload.paths[0] }).catch(() => {});
@@ -178,6 +220,7 @@ async function start() {
   });
   const init = await invoke<UiInit>('ui_ready');
   smoke = init.smoke;
+  smokeFind = init.smoke_find;
   view.apply(init.view);
   if (!docEl.hasChildNodes()) docEl.innerHTML = empty;
 }
@@ -198,7 +241,7 @@ async function startPreview() {
     calls.push({ cmd, args });
     if (cmd === 'open_link') return { status: 'external' };
   });
-  (window as any).__vw = { view, calls, show };
+  (window as any).__vw = { view, calls, show, find, handleAction };
   const q = new URLSearchParams(location.search);
   const docPath = q.get('doc');
   const htmlPath = q.get('html');

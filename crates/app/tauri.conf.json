@@ -31,13 +31,72 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Productivity",
+    "shortDescription": "Read-only viewer for AsciiDoc, reStructuredText and Markdown",
+    "longDescription": "Renders AsciiDoc, reStructuredText and Markdown documents with diagrams (WaveDrom, Mermaid, Graphviz and more), math and syntax highlighting, fully offline. Reloads when files change.",
+    "license": "MIT OR Apache-2.0",
+    "fileAssociations": [
+      {
+        "ext": [
+          "md",
+          "markdown",
+          "mdown",
+          "mkd"
+        ],
+        "mimeType": "text/markdown",
+        "name": "Markdown document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "rst",
+          "rest"
+        ],
+        "mimeType": "text/x-rst",
+        "name": "reStructuredText document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "adoc",
+          "asciidoc"
+        ],
+        "mimeType": "text/x-asciidoc",
+        "name": "AsciiDoc document",
+        "role": "Viewer"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/mime/packages/docview-asciidoc.xml": "../../packaging/linux/docview-asciidoc.xml"
+        },
+        "depends": [
+          "shared-mime-info"
+        ],
+        "desktopTemplate": "../../packaging/linux/docview.desktop"
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/mime/packages/docview-asciidoc.xml": "../../packaging/linux/docview-asciidoc.xml"
+        },
+        "depends": [
+          "shared-mime-info"
+        ],
+        "desktopTemplate": "../../packaging/linux/docview.desktop"
+      }
+    }
   }
 }

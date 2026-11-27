@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- shared-mime-info has no AsciiDoc type; without this, .adoc files are
+     text/plain and docview cannot be offered as their viewer. "*.asc" is
+     deliberately not claimed: it usually means an ASCII-armoured PGP file. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-asciidoc">
+    <sub-class-of type="text/plain"/>
+    <comment>AsciiDoc document</comment>
+    <glob pattern="*.adoc"/>
+    <glob pattern="*.asciidoc"/>
+  </mime-type>
+</mime-info>

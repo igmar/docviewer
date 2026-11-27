@@ -9,7 +9,16 @@
     <!-- App element ids are vw-prefixed so document ids can never collide. -->
     <div id="vw-app">
       <nav id="vw-outline" aria-label="Outline"></nav>
-      <main id="vw-content"><article id="vw-doc"></article></main>
+      <div id="vw-main">
+        <div id="vw-find" role="search" hidden>
+          <input type="search" placeholder="Find in document" aria-label="Find in document" spellcheck="false" />
+          <span class="vw-find-count" aria-live="polite"></span>
+          <button type="button" data-find="prev" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button>
+          <button type="button" data-find="next" title="Next match (Enter)" aria-label="Next match">↓</button>
+          <button type="button" data-find="close" title="Close (Esc)" aria-label="Close">✕</button>
+        </div>
+        <main id="vw-content"><article id="vw-doc" tabindex="-1"></article></main>
+      </div>
     </div>
     <section id="vw-problems" hidden aria-label="Problems"></section>
     <footer id="vw-status">

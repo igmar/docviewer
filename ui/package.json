@@ -4,9 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "tauri": "tauri"
+    "dev": "node scripts/licenses.ts && vite",
+    "build": "node scripts/licenses.ts && tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "licenses": "node scripts/licenses.ts"
   },
   "dependencies": {
     "@asciidoctor/core": "4.3.0",

@@ -358,6 +358,28 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | The release binary is 16.7 MB (13.5 MB at M2), mostly Graphviz's engine. bytefield-svg is EPL-2.0; shipping it unmodified is fine, but the M5 about box must credit it and say where its source is.
 |===
 
+== 6f. M5 results (2026-11-27): v1 complete on Linux
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Find in page
+| Ctrl+F opens a find bar. F3/Enter goes to the next match and Shift+F3/Shift+Enter to the previous one, with a match count, and Esc closes. Matches may span element boundaries (text across syntax-highlighting spans). Painting uses the CSS Custom Highlight API where available. WebKitGTK ships with it disabled, so there matches are wrapped in `<mark>` elements and fully unwrapped afterwards; a smoke self-test (`DOCVIEW_SMOKE_FIND`) checks the document is restored exactly, in CI too. The search re-runs after a live reload.
+
+| About and licences
+| Help → About shows the version and every shipped third-party component: 606 in total, npm production packages plus the app's normal Rust dependencies on Linux. It is filterable, with the full licence texts (306 distinct, deduplicated) loaded on demand. `scripts/licenses.ts` generates the list on every build. bytefield-svg (EPL-2.0) is credited with its source repository. 12 packages ship without a licence file; for those the box shows the licence ID and repository.
+
+| Packages and file associations
+| `.deb`, `.rpm` and AppImage packages (about 10 MB each). The desktop entry has `Exec=docview %F` (a custom template, since Tauri's default passes no file) and `MimeType=text/markdown;text/x-rst;text/x-asciidoc;`, and passes `desktop-file-validate`. shared-mime-info has no AsciiDoc type, so the packages install one for `*.adoc` and `*.asciidoc`; `*.asc` is left alone because it usually means PGP. Checked with a temporary MIME database. CI installs the `.deb` and smoke-tests the installed binary.
+
+| Large files
+| 5 MB generated documents with all the common constructs, per format, render without errors in WebKitGTK. Convert / total time: AsciiDoc 1.5 / 7.9 s, RST 0.3 / 3.8 s, Markdown 0.5 / 3.4 s. Most of the time after conversion goes to sanitizing and inserting about 10 MB of HTML; worth optimising if very large documents turn out to be common. Runs in CI.
+
+| Open for a release
+| The app name and identifier are still the placeholders `docview` / `dev.docview.viewer` (open question 3). macOS and Windows stay paused.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.

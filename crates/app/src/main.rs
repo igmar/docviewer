@@ -168,6 +168,8 @@ pub fn open_dialog(app: AppHandle) {
 struct UiInit {
     view: ViewSettings,
     smoke: bool,
+    /// Smoke mode: also search for this text and report the matches.
+    smoke_find: Option<String>,
 }
 
 #[tauri::command]
@@ -180,7 +182,11 @@ fn ui_ready(app: AppHandle) -> UiInit {
             let _ = open_document(&app, &p, None, false);
         });
     }
-    UiInit { view: state.settings.lock().unwrap().view.clone(), smoke: state.smoke }
+    UiInit {
+        view: state.settings.lock().unwrap().view.clone(),
+        smoke: state.smoke,
+        smoke_find: state.smoke.then(|| std::env::var("DOCVIEW_SMOKE_FIND").ok()).flatten(),
+    }
 }
 
 #[tauri::command]
@@ -289,6 +295,12 @@ struct SmokeReport {
     messages: u32,
     text_chars: u32,
     user_agent: String,
+    #[serde(default)]
+    capabilities: Vec<String>,
+    /// DOCVIEW_SMOKE_FIND: matches painted, and whether closing the find bar
+    /// restored the document exactly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    find: Option<serde_json::Value>,
 }
 
 #[tauri::command]

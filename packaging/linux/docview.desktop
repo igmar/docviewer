@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+GenericName=Document Viewer
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}} %F
+Icon={{icon}}
+StartupWMClass={{exec}}
+Terminal=false
+Categories={{categories}}
+Keywords=asciidoc;rst;restructuredtext;markdown;viewer;documentation;
+{{#if mime_type}}
+MimeType={{mime_type}};
+{{/if}}

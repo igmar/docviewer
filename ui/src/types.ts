@@ -40,6 +40,7 @@ export interface ViewSettings {
 export interface UiInit {
   view: ViewSettings;
   smoke: boolean;
+  smoke_find: string | null;
 }
 
 export type LinkOutcome =
