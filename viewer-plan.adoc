@@ -265,7 +265,7 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | `doc://` serves only image types, resolved against the document's directory and confined to its root (the git work tree, otherwise the document's folder). Symlinks that escape the root are refused. Remote images are not fetched and show a placeholder.
 
 | Shell
-| Native menu (File: Open, Open Recent, Reload, Quit; View: Outline, Zoom, Theme), drag-drop and the CLI argument. Recent files and view settings live in `~/.config/dev.docview.viewer/settings.json`, which smoke runs never write. A navigation guard keeps the webview on the app.
+| Native menu (File: Open, Open Recent, Reload, Quit; View: Outline, Zoom, Theme), drag-drop and the CLI argument. Recent files and view settings live in `~/.config/nl.palsenberg.docview/settings.json`, which smoke runs never write. A navigation guard keeps the webview on the app.
 
 | Live reload
 | notify 9 watches the document's directory (so rename-on-save editors are caught), debounced to 150 ms. The scroll position is kept, and diagram images get their size up front so the layout doesn't shift on reload.
@@ -377,7 +377,7 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | 5 MB generated documents with all the common constructs, per format, render without errors in WebKitGTK. Convert / total time: AsciiDoc 1.5 / 7.9 s, RST 0.3 / 3.8 s, Markdown 0.5 / 3.4 s. Most of the time after conversion goes to sanitizing and inserting about 10 MB of HTML; worth optimising if very large documents turn out to be common. Runs in CI.
 
 | Open for a release
-| The app name and identifier are still the placeholders `docview` / `dev.docview.viewer` (open question 3). macOS and Windows stay paused.
+| Decided 2026-11-27: the app identifier is `nl.palsenberg.docview` and the executable is `docview` (open question 3). macOS and Windows stay paused.
 |===
 
 == 7. Testing
@@ -399,5 +399,5 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 
 . Single window with one doc at a time, or tabs in v1?
 . Should the Tier C opt-in (local tools / Kroki) move into v1? `plantuml` is the one people usually ask for.
-. App name and bundle identifier (needed for signing and file associations).
+. *Decided:* the app identifier is `nl.palsenberg.docview` and the executable is `docview`.
 . Is `symbolator` (HDL symbols) wanted?

@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "docview",
+  "mainBinaryName": "docview",
   "version": "0.1.0",
-  "identifier": "dev.docview.viewer",
+  "identifier": "nl.palsenberg.docview",
   "build": {
     "frontendDist": "../../ui/dist",
     "devUrl": "http://localhost:5173",
