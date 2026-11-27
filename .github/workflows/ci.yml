@@ -41,7 +41,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb desktop-file-utils libglib2.0-bin libfuse2t64
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb desktop-file-utils libglib2.0-bin libfuse2t64 poppler-utils
 
       - uses: actions/setup-node@v7
         with:
@@ -100,6 +100,20 @@ jobs:
           for f in tests/corpus/wavedrom-errors.adoc tests/corpus/missing-image.md; do
             if DOCVIEW_SMOKE=1 run "$bin" "$f"; then echo "expected $f to fail"; exit 1; fi
           done
+
+      - name: PDF export in the real webview
+        if: runner.os == 'Linux'
+        run: |
+          check() {  # file, expected text
+            out=/tmp/$(basename "$1").pdf
+            DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF="$out" dbus-run-session -- xvfb-run -a timeout 120 target/release/docview "$1" | grep '^{' | tail -1
+            pdfinfo "$out" | grep -E '^(Pages|Page size):'
+            pdftotext "$out" - | grep -q "$2" || { echo "missing '$2' in $out"; exit 1; }
+          }
+          check tests/corpus/gfm.md 'Tables and lists'  # avoid ligatures (fl -> ﬂ) in pdftotext output
+          check tests/corpus/asciidoc/main.adoc 'AsciiDoc feature sample'
+          check tests/corpus/rst/features.rst 'RST feature sample'
+          check tests/corpus/diagrams/diagrams.adoc 'Diagram sample'
 
       - name: Install the .deb and smoke-test the installed app
         if: runner.os == 'Linux'

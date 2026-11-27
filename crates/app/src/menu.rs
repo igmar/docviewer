@@ -24,6 +24,11 @@ pub fn build(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<(Menu<tauri::
         .item(&recent_menu)
         .item(&MenuItemBuilder::with_id("reload", "Reload").accelerator("CmdOrCtrl+R").build(app)?)
         .separator()
+        // Print and export go through the frontend, which prepares the page
+        // (expands collapsed sections, switches to the light theme) first.
+        .item(&MenuItemBuilder::with_id("view:print", "Print…").accelerator("CmdOrCtrl+P").build(app)?)
+        .item(&MenuItemBuilder::with_id("view:export-pdf", "Export PDF…").accelerator("CmdOrCtrl+Shift+E").build(app)?)
+        .separator()
         .item(&MenuItemBuilder::with_id("quit", "Quit").accelerator("CmdOrCtrl+Q").build(app)?)
         .build()?;
 

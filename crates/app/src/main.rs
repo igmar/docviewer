@@ -3,6 +3,7 @@
 
 mod document;
 mod menu;
+mod print;
 mod protocol;
 mod settings;
 mod watch;
@@ -170,6 +171,8 @@ struct UiInit {
     smoke: bool,
     /// Smoke mode: also search for this text and report the matches.
     smoke_find: Option<String>,
+    /// Smoke mode: also export a PDF to this path and report it.
+    smoke_pdf: Option<String>,
 }
 
 #[tauri::command]
@@ -186,6 +189,7 @@ fn ui_ready(app: AppHandle) -> UiInit {
         view: state.settings.lock().unwrap().view.clone(),
         smoke: state.smoke,
         smoke_find: state.smoke.then(|| std::env::var("DOCVIEW_SMOKE_FIND").ok()).flatten(),
+        smoke_pdf: state.smoke.then(|| std::env::var("DOCVIEW_SMOKE_PDF").ok()).flatten(),
     }
 }
 
@@ -301,6 +305,9 @@ struct SmokeReport {
     /// restored the document exactly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     find: Option<serde_json::Value>,
+    /// DOCVIEW_SMOKE_PDF: whether the export succeeded, with path or error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pdf: Option<serde_json::Value>,
 }
 
 #[tauri::command]
@@ -308,7 +315,8 @@ fn smoke_report(app: AppHandle, report: SmokeReport) {
     if !app.state::<AppState>().smoke {
         return;
     }
-    let failed = !report.ok || report.diagrams_failed > 0 || report.images_failed > 0 || report.math_failed;
+    let pdf_failed = report.pdf.as_ref().is_some_and(|p| p.get("ok") != Some(&serde_json::Value::Bool(true)));
+    let failed = !report.ok || report.diagrams_failed > 0 || report.images_failed > 0 || report.math_failed || pdf_failed;
     println!("{}", serde_json::to_string(&report).unwrap_or_default());
     app.exit(i32::from(failed));
 }
@@ -377,6 +385,8 @@ fn main() {
             save_view,
             watch_dependencies,
             render_diagram,
+            print::print_document,
+            print::export_pdf,
             open_link,
             smoke_report
         ])

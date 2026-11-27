@@ -19,6 +19,13 @@ tauri-plugin-dialog = "2.8.4"
 tauri-plugin-opener = "2.7.3"
 notify = "9.0.0"
 
+# PDF export drives WebKitGTK's print operation directly. Same versions as
+# Tauri uses, so no duplicate copies are built.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2.0.2"
+gtk = "0.18.2"
+glib = "0.18.5"
+
 [dev-dependencies]
 tempfile = "3"
 

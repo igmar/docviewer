@@ -14,6 +14,7 @@ light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are
 | Keys | Action |
 |------|--------|
 | Ctrl+O / Ctrl+R / Ctrl+Q | Open, Reload, Quit |
+| Ctrl+P / Ctrl+Shift+E | Print, Export PDF |
 | Ctrl+F, F3 / Shift+F3 | Find in document, next / previous |
 | Ctrl+B | Toggle the outline |
 | Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel | Zoom |
@@ -85,6 +86,7 @@ python3 -I crates/rst/scripts/compare_docutils.py FILELIST   # text/structure di
                                                              # (needs: cargo build --release -p docview-rst --example rst2html)
 DOCVIEW_SMOKE=1 target/release/docview FILE   # render in the real webview, print JSON, exit 1 on failure
 DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_FIND=text ...    # ... and also exercise find-in-page
+DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF=out.pdf ...  # ... and export a PDF
 python3 -I tests/stress/generate.py DIR 5       # 5 MB stress documents in all three formats
 npm --prefix ui run licenses                    # regenerate the third-party licence list
 ```

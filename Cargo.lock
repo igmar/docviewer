@@ -926,6 +926,8 @@ version = "0.1.0"
 dependencies = [
  "docview-core",
  "docview-rst",
+ "glib",
+ "gtk",
  "notify",
  "serde",
  "serde_json",
@@ -934,6 +936,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tempfile",
+ "webkit2gtk",
 ]
 
 [[package]]

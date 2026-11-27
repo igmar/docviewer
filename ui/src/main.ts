@@ -9,11 +9,13 @@ import { routeLinks, scrollToFragment } from './app/links.ts';
 import { loadImages } from './app/images.ts';
 import { Find } from './app/find.ts';
 import { About } from './app/about.ts';
+import { annotateLinksForPrint, exportPdf, printDocument } from './app/print.ts';
 import { highlightBlocks } from './highlight.ts';
 import type { DocLoaded, LoadedDocument, Message, UiInit } from './types.ts';
 import './style.css';
 import './asciidoc.css';
 import './rst.css';
+import './print.css';
 
 const inTauri = '__TAURI_INTERNALS__' in window;
 
@@ -30,6 +32,7 @@ const about = new About();
 const find = new Find(findBar, findBar.querySelector('input')!, findBar.querySelector('.vw-find-count')!, docEl);
 let smoke = false;
 let smokeFind: string | null = null;
+let smokePdf: string | null = null;
 
 let noticeTimer = 0;
 function notify(message: string, sticky = false) {
@@ -52,7 +55,7 @@ async function show({ doc, fragment, reload }: DocLoaded) {
     r = await render(doc, base.replace(/\/$/, ''));
   } catch (err) {
     notify(`Could not render ${doc.name}: ${(err as Error).message}`, true);
-    if (smoke) report(doc, null);
+    if (smoke) void report(doc, null);
     return;
   }
   if (gen !== generation) return; // a newer document replaced this one
@@ -63,6 +66,7 @@ async function show({ doc, fragment, reload }: DocLoaded) {
   if (gen !== generation) return;
   if (inTauri) void invoke('watch_dependencies');
   outline.rebuild();
+  annotateLinksForPrint(docEl);
   scroller.scrollTop = keepScroll;
   find.refresh();
   if (fragment && !scrollToFragment(docEl, fragment)) notify(`No target for #${fragment}`);
@@ -78,7 +82,7 @@ async function show({ doc, fragment, reload }: DocLoaded) {
     (math.failed ? ` · math failed: ${math.failed}` : '');
   showProblems(r.messages, doc.name);
   if (reload) notify(`Reloaded ${doc.name}`);
-  if (smoke) report(doc, { ...r, total, diagrams, images, math });
+  if (smoke) void report(doc, { ...r, total, diagrams, images, math });
 }
 
 /** The document's directory as a URL with trailing slash: doc:// in the app. */
@@ -131,7 +135,15 @@ problemsBtn.addEventListener('click', () => {
 });
 
 /** Smoke mode: report what rendered, then Rust exits (see smoke_report). */
-function report(doc: LoadedDocument, r: Record<string, any> | null) {
+async function report(doc: LoadedDocument, r: Record<string, any> | null) {
+  let pdf: Record<string, unknown> | undefined;
+  if (r && smokePdf) {
+    try {
+      pdf = { ok: true, path: await exportPdf(docEl, smokePdf) };
+    } catch (e) {
+      pdf = { ok: false, error: String(e) };
+    }
+  }
   void invoke('smoke_report', {
     report: {
       name: doc.name,
@@ -156,6 +168,7 @@ function report(doc: LoadedDocument, r: Record<string, any> | null) {
         typeof WebAssembly === 'object' ? 'wasm' : '',
       ].filter(Boolean),
       find: r && smokeFind ? find.selfTest(smokeFind) : undefined,
+      pdf,
     },
   });
 }
@@ -174,6 +187,13 @@ function handleAction(action: string) {
       return find.step(-1);
     case 'about':
       return void about.open();
+    case 'print':
+      return void printDocument(docEl).catch((e) => notify(`Print failed: ${e}`, true));
+    case 'export-pdf':
+      return void exportPdf(docEl).then(
+        (path) => path && notify(`Exported ${path}`),
+        (e) => notify(`PDF export failed: ${e}`, true),
+      );
     default:
       return view.handle(action);
   }
@@ -185,6 +205,7 @@ if (!inTauri) {
   window.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'f') handleAction('find');
+    else if (mod && e.key.toLowerCase() === 'p') window.print();
     else if (e.key === 'F3') handleAction(e.shiftKey ? 'find-prev' : 'find-next');
     else return;
     e.preventDefault();
@@ -221,6 +242,7 @@ async function start() {
   const init = await invoke<UiInit>('ui_ready');
   smoke = init.smoke;
   smokeFind = init.smoke_find;
+  smokePdf = init.smoke_pdf;
   view.apply(init.view);
   if (!docEl.hasChildNodes()) docEl.innerHTML = empty;
 }

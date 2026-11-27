@@ -380,6 +380,28 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | Decided 2026-11-27: the app identifier is `nl.palsenberg.docview` and the executable is `docview` (open question 3). macOS and Windows stay paused.
 |===
 
+== 6g. v2-M1 results: printing (2026-11-27)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Print
+| File → Print… (Ctrl+P) opens WebKitGTK's native print dialog, which includes "Print to File". Collapsed sections are expanded first. The dialog gives no completion signal and WebKit paginates after it closes, so they collapse again on the next click or key press.
+
+| Export PDF
+| File → Export PDF… (Ctrl+Shift+E) shows a save dialog defaulting to the document's folder and name, then prints without a dialog through WebKit's print operation to GTK's file printer. That printer's name is localised ("Afdrukken naar bestand" in Dutch), so it is looked up through GTK's gettext domain. The command waits for the `finished`/`failed` signal. Paper size follows the locale (A4 here).
+
+| Print stylesheet
+| `ui/src/print.css`: always the light theme (a selector that outranks both dark-theme rules), no app chrome, full width, wrapped code lines. No page breaks inside figures, diagrams, admonitions, code blocks, table rows or footnotes, and none directly after headings. Table headers repeat on every page. `.page-break` (AsciiDoc `<<<`) starts a new page. The embedded AsciiDoc TOC is shown. External links get their URL printed after them, unless the link text already is the URL.
+
+| Verified
+| PDFs exported in WebKitGTK from the Markdown, AsciiDoc, RST and diagram samples (2–4 A4 pages each), checked as rendered page images: light theme from a dark desktop, no chrome, math, callouts, highlighting and diagrams intact, breaks between diagrams. A 5 MB Markdown document exports to 2,314 pages (13 MB) in about 33 s after rendering. CI exports four samples and checks them with `pdfinfo` and `pdftotext`.
+
+| Not covered by automated tests
+| The interactive print dialog (needs a person). Page headers and footers (page numbers, title): WebKit does not support CSS `@page` margin boxes.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
@@ -389,13 +411,90 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 * *UI*: Playwright against the Vite frontend with a mocked IPC, plus a WebDriver smoke test on each OS in CI.
 * *Security tests*: hostile docs with script injection, `include::/etc/passwd[]`, remote image beacons, and a mermaid XSS payload.
 
-== 8. v2 (out of scope, but designed for)
+== 8. v2 plan: printing and common extensions
 
-* Printing and PDF export via the webview print path, with print CSS and diagrams pre-rendered to SVG (already true).
-* Tier C backends (local tools / Kroki).
-* Tabs or multi-window, side-by-side source view, Sphinx-project mode (`toctree` navigation), and possibly Org-mode and Typst viewing.
+Scope (requested 2026-11-27): printing, and everything commonly used with
+each format even when it is not part of the format's standard. For
+Markdown, that means parity with what GitHub renders in repository `.md`
+files. The gap lists below come from probing v1 with each construct, and
+from GitHub's documentation as served on 2026-11-27.
+
+=== 8.1 What v1 already covers
+
+* *Markdown:* GFM tables, task lists, strikethrough (`~x~` and `~~x~~`), autolinks, footnotes, the five alerts, `<details>`, HTML comments, heading anchors and the outline, `$…$` / `$$…$$` math, Mermaid. Issue/PR references are *not* autolinked in repository files on GitHub, so nothing to do there.
+* *AsciiDoc:* includes, `[%collapsible]`, `kbd:[]` / `btn:[]` / `menu:[]`, callouts, stem, and all bundled diagram blocks. `.drawio.svg` / `.excalidraw.svg` exports work as ordinary images.
+* *RST:* docutils, plus common Sphinx directives and roles. Sphinx-only constructs we don't render get a badge and a diagnostic.
+
+=== 8.2 Gaps found
+
+[cols="1,3,1",options="header"]
+|===
+| Format | Missing | Common in
+
+| Markdown (GitHub)
+| `` $`…`$ `` inline math and ```` ```math ```` blocks: comrak emits them as `<code>`, which MathJax skips. Emoji shortcodes (`:rocket:`, `:+1:`). ```` ```geojson ````, ```` ```topojson ```` (maps), ```` ```stl ```` (3D models). Images with `#gh-dark-mode-only` / `#gh-light-mode-only`. `<picture>` with `prefers-color-scheme` sources (currently reduced to a bare `<img>`). Custom anchors `<a name="…">`. `align="center"` on `<p>`, `<div>`, `<img>` and headings (centred README headers). Front matter shown as a table, as GitHub does.
+| GitHub READMEs and docs
+
+| Markdown (other)
+| Obsidian callouts (all types, foldable `[!note]-`), wiki links `[[Page]]` / `[[Page\|Title]]`, `==mark==`, `++insert++`, heading attributes `{#id .class}`, `[[_TOC_]]` / `[TOC]` (GitLab and others), MkDocs admonitions `!!! note` / `??? note` and content tabs `=== "Tab"`, Docusaurus/VuePress containers `:::note`, abbreviations `*[HTML]: …`
+| GitLab, Obsidian, MkDocs, Docusaurus
+
+| AsciiDoc
+| Font Awesome icons: `icon:heart[]` renders as markup with no font. Source `linenums` and `highlight=2..3`. `[tabs]` (asciidoctor-tabs). Local `video::` / `audio::` (`doc://` serves no media types). YouTube/Vimeo videos need a placeholder link (no network). Antora-style `xref:module:page.adoc[]`. asciidoctor-bibtex (`cite:[]`, `bibliography::[]`). Raw `.drawio` files used as images.
+| Asciidoctor + Antora sites, technical docs
+
+| RST (Sphinx)
+| Code `:linenos:` / `:emphasize-lines:` (parsed, not shown). sphinx-design: `grid` / `grid-item-card` / `card`, `dropdown`, `tab-set` / `tab-item`, `:bdg-*:` badges, `button-link`, `:octicon:` / `:fa:` icons. sphinx-tabs as real tabs (currently plain containers). Numbered equations `.. math:: :label:` + `:eq:`; `:numref:` numbers ("Fig. 1"). `hlist` columns. sphinxcontrib-bibtex (`bibliography`, `:cite:`). `youtube` / `video` directives.
+| Modern Sphinx docs (PyData, Furo and Book themes)
+
+| All formats
+| draw.io (`.drawio`, `.dio`), Excalidraw (`.excalidraw`), PlantUML and other Tier C kinds through an opt-in renderer (local tool or self-hosted Kroki).
+| Architecture docs
+|===
+
+=== 8.3 Milestones
+
+[cols="1,4,2",options="header"]
+|===
+| # | Deliverable | Exit criterion
+
+| v2-M1 Printing (≈1 wk)
+| File → Print… (Ctrl+P) through the webview's native print dialog; on Linux that dialog includes "Print to File" (PDF). File → Export PDF… writes a PDF directly through WebKit's print operation. A print stylesheet: no app chrome; light theme regardless of the screen theme; full width; long code lines wrap; no page breaks inside figures, diagrams, admonitions, table rows or right after headings. Honour page breaks (AsciiDoc `<<<`, a `.page-break` class). Expand `<details>` and print every tab's content. Optionally print the URL after an external link.
+| A smoke mode exports each sample to PDF in CI; `pdfinfo` confirms it is valid with the expected page count; the text is checked with `pdftotext`.
+
+| v2-M2 Markdown parity (≈1.5 wk)
+| All Markdown gaps above. GeoJSON/TopoJSON are drawn offline as shapes (no map tiles; see open question 6). STL becomes an interactive 3D view (three.js, ASCII and binary). Emoji use Unicode (GitHub's few image-only emoji such as `:shipit:` fall back to their name).
+| A GitHub-parity sample renders the same features as on github.com; an "other dialects" sample renders the non-GitHub ones.
+
+| v2-M3 AsciiDoc extensions (≈1 wk)
+| Bundled Font Awesome Free (icons CC BY 4.0, fonts OFL, code MIT; v4 class names as asciidoctor emits them). Source line numbers and line highlighting, shared with RST. `[tabs]`. Local video/audio through `doc://` (media types, range requests); online videos become link cards. Antora xrefs resolved best-effort. Bibtex citations.
+| A sample with every item renders in WebKitGTK; no regression in the 250-file corpus comparison.
+
+| v2-M4 Sphinx extensions (≈1.5 wk)
+| Line numbers and emphasis; sphinx-design (cards, grids, dropdowns, tab sets, badges, buttons, icons); sphinx-tabs; numbered equations and `:eq:`; `:numref:` numbering; `hlist` columns; bibtex (`.bib` found via `bibtex_bibfiles` in a nearby `conf.py`); video directives as link cards.
+| The probe document renders with no "unsupported" badges; the 400-file docutils comparison doesn't regress.
+
+| v2-M5 More diagram formats (≈1.5–2 wk)
+| draw.io: `.drawio` / `.dio` files referenced as images, and inline draw.io XML, via the official offline viewer (Apache-2.0), with a page selector for multi-page diagrams. Excalidraw `.excalidraw` files. Tier C opt-in: a settings page to enable local tools (plantuml, d2, java for exact ditaa) with timeouts and no shell, or a self-hosted Kroki URL.
+| One sample per format with each new kind renders; Tier C stays off by default and works once enabled.
+|===
+
+Estimate: about 7 weeks for one engineer. M1 is independent of the rest; M3 and M4 share the line-number and tabs components.
+
+=== 8.4 Still out of scope
+
+Tabs or multi-window, side-by-side source view, Sphinx-project mode (`toctree` navigation), Org-mode and Typst, macOS/Windows (paused).
 
 == 9. Open questions
+
+.v2
+. *Decided 2026-11-27:* yes, File → Export PDF… is part of v2-M1 (as well as the print dialog's "Print to File").
+. *Maps* (`geojson` / `topojson`): offline shapes only, or an opt-in online base map (OpenStreetMap tiles; sends map requests to a third party)?
+. *Tier C:* local tools, a self-hosted Kroki URL, or both?
+. *MyST Markdown* (Sphinx-flavoured Markdown: ```` ```{note} ```` directives, `{role}` syntax): in v2 or later?
+. *Bibtex citations* in AsciiDoc and RST: needed?
+
+.v1
 
 . Single window with one doc at a time, or tabs in v1?
 . Should the Tier C opt-in (local tools / Kroki) move into v1? `plantuml` is the one people usually ask for.

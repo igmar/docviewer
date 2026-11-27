@@ -1,0 +1,77 @@
+/* Printing and PDF export. Always light, no app chrome, full width, and
+   page breaks placed where they hurt least. */
+
+@media print {
+  /* Light tokens regardless of the screen theme. The repeated :root
+     outranks both the dark-theme rules ((0,2,0) each). */
+  :root:root:root {
+    --bg: #ffffff;
+    --fg: #000000;
+    --muted: #4a4a4f;
+    --border: #b8b8be;
+    --panel: #f3f3f5;
+    --code-bg: #f3f3f5;
+    --accent: #1d4c9a;
+    --accent-bg: #e6eefb;
+    --warn-bg: #fff4d6;
+    --err-bg: #fde7e7;
+    --err-fg: #8a1c1c;
+    --note: #2f6fd1;
+    --tip: #1f8a4c;
+    --important: #8250df;
+    --warning: #b7791f;
+    --caution: #cf222e;
+    --hl-comment: #6e7781;
+    --hl-keyword: #cf222e;
+    --hl-string: #0a3069;
+    --hl-number: #0550ae;
+    --hl-title: #8250df;
+    --hl-meta: #953800;
+    color-scheme: light;
+  }
+
+  @page {
+    margin: 18mm 16mm 20mm;
+  }
+
+  html, body { height: auto; background: #fff; }
+  body { display: block; font-size: 11pt; line-height: 1.45; }
+  /* Keep backgrounds of code, admonitions, table stripes and diagram cards. */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  #vw-outline, #vw-status, #vw-problems, #vw-find, #vw-about, .vw-empty { display: none !important; }
+  #vw-app, #vw-main { display: block; }
+  #vw-content { display: block; overflow: visible; height: auto; padding: 0; }
+  #vw-doc { max-width: none; margin: 0; zoom: 1 !important; }
+
+  /* The embedded AsciiDoc TOC is hidden on screen while the outline is shown. */
+  #vw-doc #toc { display: block !important; }
+
+  a { color: var(--accent); text-decoration: none; }
+  a[data-print-url]::after { content: ' (' attr(data-print-url) ')'; font-size: 0.85em; color: var(--muted); word-break: break-all; }
+
+  pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
+  .vw-diagram, .stemblock, div.math, mjx-container[display='true'] { overflow: visible; }
+  img, .vw-diagram img { max-width: 100% !important; height: auto !important; }
+
+  /* Page breaks */
+  h1, h2, h3, h4, h5, h6, .title, caption, dt, p.admonition-title, .markdown-alert-title {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  figure, .imageblock, .vw-diagram-block, .vw-diagram, img, tr, li > p, blockquote, dl.field-list,
+  .admonitionblock, div.admonition, .markdown-alert, .sidebarblock, aside.topic, aside.sidebar,
+  .literal-block-wrapper, .listingblock, pre, mjx-container, aside.footnote, aside.citation {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  thead { display: table-header-group; }
+  .page-break { break-after: page; page-break-after: always; height: 0; }
+  #vw-doc > :first-child { margin-top: 0; }
+
+  /* Floating sidebars fit badly on paper. */
+  #vw-doc aside.sidebar { float: none; width: auto; margin: 1em 0; }
+
+  /* Diagnostics markers are for the screen. */
+  #vw-doc .problematic { text-decoration: none; color: inherit; }
+}

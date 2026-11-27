@@ -41,6 +41,7 @@ export interface UiInit {
   view: ViewSettings;
   smoke: boolean;
   smoke_find: string | null;
+  smoke_pdf: string | null;
 }
 
 export type LinkOutcome =
