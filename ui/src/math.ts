@@ -63,10 +63,20 @@ const html = mathjax.document(document, {
 /** Typeset all math inside `root`; returns how many expressions. */
 export async function typeset(root: HTMLElement): Promise<number> {
   // Markdown (comrak) marks math with data-math-style; add the delimiters.
+  // GitHub's $`…`$ and ```math come as <code> / <pre><code>, which MathJax
+  // skips: move them into a span or div first.
   for (const el of root.querySelectorAll<HTMLElement>('[data-math-style]')) {
     const display = el.dataset.mathStyle === 'display';
-    el.textContent = display ? `\\[${el.textContent}\\]` : `\\(${el.textContent}\\)`;
-    el.removeAttribute('data-math-style');
+    const tex = (el.textContent ?? '').trim();
+    let target: HTMLElement = el;
+    if (el.tagName === 'CODE') {
+      const host = display && el.parentElement?.tagName === 'PRE' ? el.parentElement : el;
+      target = document.createElement(display ? 'div' : 'span');
+      target.className = display ? 'math math-display' : 'math';
+      host.replaceWith(target);
+    }
+    target.textContent = display ? `\\[${tex}\\]` : `\\(${tex}\\)`;
+    target.removeAttribute('data-math-style');
   }
   asciiMathToTex(root);
   html.clear();

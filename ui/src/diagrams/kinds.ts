@@ -4,6 +4,7 @@
 /** Rendered offline, bundled. */
 export const RENDERED = [
   'wavedrom', 'mermaid', 'graphviz', 'svgbob', 'ditaa', 'pikchr', 'vega', 'vegalite', 'bytefield', 'nomnoml',
+  'geojson', 'topojson', 'stl',
 ] as const;
 
 /** Need an external tool or service (Tier C): shown as source until enabled. */

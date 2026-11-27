@@ -27,11 +27,19 @@ export async function loadImages(doc: HTMLElement, baseUrl: string): Promise<Ima
       img.replaceWith(remotePlaceholder(img, src));
       continue;
     }
+    let url: string;
     try {
-      img.src = new URL(src, baseUrl).href;
+      url = new URL(src, baseUrl).href;
     } catch {
       img.removeAttribute('src');
+      loading.push(settled(img));
+      continue;
     }
+    if (/\.stl([?#].*)?$/i.test(src)) {
+      loading.push(stlModel(img, url));
+      continue;
+    }
+    img.src = url;
     loading.push(settled(img));
   }
   const results = await Promise.all(loading);
@@ -54,9 +62,28 @@ function settled(img: HTMLImageElement): Promise<boolean> {
   });
 }
 
+/** An image reference to an STL model becomes the interactive 3D view. */
+async function stlModel(img: HTMLImageElement, url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${res.status}`);
+    const stl = await import('../diagrams/stl.ts');
+    const view = stl.viewer(stl.parse(await res.arrayBuffer()), img.alt || 'STL model');
+    img.replaceWith(view);
+    return true;
+  } catch {
+    img.removeAttribute('src');
+    img.classList.add('vw-broken-image');
+    img.title = `Model not found or not STL: ${url}`;
+    return false;
+  }
+}
+
 function remotePlaceholder(img: HTMLImageElement, src: string): HTMLElement {
   const span = document.createElement('span');
   span.className = 'vw-remote-image';
+  // Keep light/dark variants (GitHub READMEs) showing one placeholder.
+  for (const c of img.classList) if (c === 'vw-dark-only' || c === 'vw-light-only') span.classList.add(c);
   span.textContent = `Remote image not loaded${img.alt ? `: ${img.alt}` : ''}`;
   span.title = src;
   return span;

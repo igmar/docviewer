@@ -9,6 +9,7 @@ import { routeLinks, scrollToFragment } from './app/links.ts';
 import { loadImages } from './app/images.ts';
 import { Find } from './app/find.ts';
 import { About } from './app/about.ts';
+import { applyExtras } from './app/extras.ts';
 import { annotateLinksForPrint, exportPdf, printDocument } from './app/print.ts';
 import { highlightBlocks } from './highlight.ts';
 import type { DocLoaded, LoadedDocument, Message, UiInit } from './types.ts';
@@ -61,6 +62,7 @@ async function show({ doc, fragment, reload }: DocLoaded) {
   if (gen !== generation) return; // a newer document replaced this one
 
   docEl.innerHTML = r.html;
+  applyExtras(docEl);
   highlightBlocks(docEl);
   const [diagrams, images, math] = await Promise.all([renderDiagrams(docEl, base), loadImages(docEl, base), typesetMath()]);
   if (gen !== generation) return;

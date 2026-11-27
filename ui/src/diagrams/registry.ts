@@ -25,6 +25,9 @@ const loaders: Record<string, () => Promise<Renderer>> = {
   svgbob: () => import('./rust.ts').then((m) => (s) => m.render('svgbob', s)),
   ditaa: () => import('./rust.ts').then((m) => (s) => m.render('ditaa', s)),
   pikchr: () => import('./rust.ts').then((m) => (s) => m.render('pikchr', s)),
+  geojson: () => import('./geo.ts').then((m) => (s) => m.render(s, false)),
+  topojson: () => import('./geo.ts').then((m) => (s) => m.render(s, true)),
+  stl: () => import('./stl.ts').then((m) => (s) => ({ element: m.viewer(m.parse(s), 'STL model') })),
 };
 
 const loaded = new Map<string, Promise<Renderer>>();
@@ -68,7 +71,7 @@ export async function renderDiagrams(root: HTMLElement, baseUrl: string): Promis
       const render = await renderer(kind);
       if (!render) throw new Error(`no renderer for "${kind}"`);
       const out = await render(source, { index, baseUrl });
-      el.replaceChildren(svgImage(out.svg, kind));
+      el.replaceChildren(out.element ?? svgImage(out.svg ?? '', kind));
       if (APPROXIMATE[kind]) el.title = APPROXIMATE[kind];
       el.classList.add('vw-rendered', out.dark ? 'vw-dark' : 'vw-light');
     } catch (err) {

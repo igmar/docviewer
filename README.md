@@ -4,9 +4,13 @@ Read-only desktop viewer for AsciiDoc, reStructuredText and Markdown, with
 embedded diagrams (WaveDrom first). Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
-Status: **M5 done — v1 feature-complete on Linux**. AsciiDoc with includes, images, math (MathJax), syntax
+Status: **v1 complete on Linux; v2-M1 (printing, PDF export) and v2-M2 (Markdown
+parity) done**. AsciiDoc with includes, images, math (MathJax), syntax
 highlighting and callouts; reStructuredText via our own parser (docutils plus common
-Sphinx directives and roles); GitHub-flavoured Markdown. Diagrams in all three formats:
+Sphinx directives and roles); Markdown as GitHub renders it (alerts, math, emoji,
+maps, STL models, `<picture>`, centred headers, front matter) plus the common
+dialects (Obsidian callouts and wiki links, MkDocs admonitions and tabs,
+Docusaurus/VuePress containers, `==mark==`, abbreviations, `[TOC]`). Diagrams in all three formats:
 WaveDrom, Mermaid, Graphviz, svgbob, ditaa (approximated), pikchr, Vega, Vega-Lite,
 bytefield and nomnoml, all offline. The app has open/recent/reload, live reload on save, an outline sidebar,
 light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are paused.

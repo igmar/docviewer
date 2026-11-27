@@ -7,7 +7,7 @@ rust-version.workspace = true
 description = "Format detection, Markdown rendering and the document sandbox for docview"
 
 [dependencies]
-comrak = { version = "1.2.0", default-features = false }
+comrak = { version = "1.2.0", default-features = false, features = ["shortcodes", "attributes"] }
 ammonia = "4.2.5"
 serde = { version = "1", features = ["derive"] }
 svgbob = "0.7.6"

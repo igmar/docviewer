@@ -402,6 +402,24 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | The interactive print dialog (needs a person). Page headers and footers (page numbers, title): WebKit does not support CSS `@page` margin boxes.
 |===
 
+== 6h. v2-M2 results: Markdown parity (2026-11-27)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| GitHub
+| `` $`…`$ `` and ```` ```math ```` math (moved out of `<code>` so MathJax sees them). Emoji shortcodes as Unicode (comrak's gemoji table); image-only emoji such as `:shipit:` keep their name. `<picture>` with `prefers-color-scheme` sources and `#gh-dark-mode-only` / `#gh-light-mode-only` images follow the app's theme (not the OS), and print the light variant. `<a name>` anchors, `align` on headings, paragraphs, divs and images, `<details open>`. Front matter as a table, one column per top-level key (lists as lists, nested values as text); anything else stays collapsed text. Alerts unchanged.
+| Maps and models
+| ```` ```geojson ```` / ```` ```topojson ```` drawn offline as SVG in Web Mercator, with simplestyle properties (stroke, fill, marker colour); no base map (open question 2 still open). ```` ```stl ```` (ASCII) and `.stl` files referenced as images (ASCII or binary) show an interactive canvas view: drag to rotate, double-click to reset. Own renderers, no three.js; topojson-client (ISC) converts TopoJSON.
+| Other dialects
+| Obsidian callouts (every type, mapped onto the five alert colours; foldable `-`/`+` become `<details>`) and wiki links (`[[Page]]` → `Page.md`, `#Heading` slugged, `![[img.png\|200]]` embeds). `==mark==`, `++insert++`, heading attributes `{#id .class}`. Docusaurus `:::tip[Title]`, VuePress `::: warning Title` and `:::details`; unknown names become a plain container. MkDocs `!!!` / `???` / `???+` admonitions and `=== "Tab"` content tabs (a source rewrite before parsing that keeps line numbers). Abbreviations `*[HTML]: …`. `[TOC]` and GitLab `[[_TOC_]]` become a heading list.
+| Shared pieces
+| Tabs (`.vw-tabs`) are a generic component for AsciiDoc and Sphinx tabs in M3/M4; print shows every tab with its title.
+| Verified
+| 35 unit tests in `crates/core`. `tests/corpus/github.md` and `dialects.md` checked in the browser preview (both themes, tab switching, rotating a model) and in WebKitGTK with the smoke mode and a PDF export; both added to CI.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
