@@ -31,7 +31,7 @@ for (const f of files) {
       const t0 = performance.now();
       try {
         const { svg } = renderWavedrom(unescape(m[1]), diagrams);
-        if (!svg.startsWith('<svg')) throw new Error('no svg output');
+        if (!svg?.startsWith('<svg')) throw new Error('no svg output');
       } catch (e) {
         diagramFailures++;
         console.log(`  ${f}: wavedrom FAILED: ${(e as Error).message}`);

@@ -8,11 +8,14 @@ import { render as graphviz } from '../src/diagrams/graphviz.ts';
 import { render as vega } from '../src/diagrams/vega.ts';
 import { render as nomnoml } from '../src/diagrams/nomnoml.ts';
 import { render as bytefield } from '../src/diagrams/bytefield.ts';
+import { render as geo } from '../src/diagrams/geo.ts';
+import { parse as parseStl } from '../src/diagrams/stl.ts';
+import type { RenderedDiagram } from '../src/diagrams/types.ts';
 
 let failures = 0;
-async function check(name: string, run: () => Promise<{ svg: string }> | { svg: string }, expect: string[]) {
+async function check(name: string, run: () => Promise<RenderedDiagram> | RenderedDiagram, expect: string[]) {
   try {
-    const { svg } = await run();
+    const svg = (await run()).svg ?? '';
     const missing = expect.filter((e) => !svg.includes(e));
     if (!svg.trimStart().startsWith('<svg') && !svg.includes('<svg')) throw new Error('no <svg> in output');
     if (missing.length) throw new Error(`missing ${missing.join(', ')}`);
@@ -42,6 +45,18 @@ await rejects('vega bad json', () => vega('{ not json', false, 'file:///'));
 await check('nomnoml', () => nomnoml('[Document] -> [Renderer]'), ['Document', 'Renderer']);
 await check('bytefield', () => bytefield('(draw-column-headers)\n(draw-box "Address" {:span 4})\n(draw-bottom)'), ['Address']);
 await rejects('bytefield bad dsl', () => bytefield('(draw-box'));
+const point = '{ "type": "Feature", "properties": { "name": "Utrecht" }, "geometry": { "type": "Point", "coordinates": [5.12, 52.09] } }';
+await check('geojson', () => geo(point, false), ['<circle', 'Utrecht']);
+const topo = '{ "type": "Topology", "objects": { "a": { "type": "Polygon", "arcs": [[0]], "properties": { "name": "Box" } } }, "arcs": [[[0, 0], [1, 0], [1, 1], [0, 0]]] }';
+await check('topojson', () => geo(topo, true), ['<path', 'Box']);
+await rejects('geojson bad type', () => geo('{ "type": "Nope" }', false));
+const tetra = 'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n';
+if (parseStl(tetra).triangles === 1) console.log('ok    stl ascii parse');
+else {
+  failures++;
+  console.log('FAIL  stl ascii parse');
+}
+await rejects('stl garbage', () => parseStl('not a model'));
 
 if (failures) {
   console.log(`\n${failures} failure(s)`);
