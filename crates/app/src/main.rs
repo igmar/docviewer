@@ -198,6 +198,16 @@ fn reload(app: AppHandle) {
     reload_current(&app);
 }
 
+/// Diagrams rendered in Rust (svgbob, ditaa approximation, pikchr).
+#[tauri::command]
+async fn render_diagram(kind: String, source: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        docview_core::diagrams::render(&kind, &source).unwrap_or_else(|| Err(format!("no Rust renderer for \"{kind}\"")))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Called after each render: start watching any include that render pulled in.
 #[tauri::command]
 fn watch_dependencies(app: AppHandle) {
@@ -268,6 +278,8 @@ struct SmokeReport {
     total_ms: f64,
     diagrams: u32,
     diagrams_failed: u32,
+    #[serde(default)]
+    diagram_errors: Vec<String>,
     images: u32,
     images_failed: u32,
     #[serde(default)]
@@ -352,6 +364,7 @@ fn main() {
             reload,
             save_view,
             watch_dependencies,
+            render_diagram,
             open_link,
             smoke_report
         ])

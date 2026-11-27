@@ -215,6 +215,8 @@ body:not(.vw-no-outline) #vw-app:has(#vw-outline:not(.vw-empty-outline)) #vw-doc
   background: var(--warn-bg);
   margin-bottom: 4px;
 }
+.vw-diagram-source pre { margin: 4px 0 0; }
+.vw-not-enabled .vw-diagram-source { border: 1px dashed var(--border); border-radius: 6px; padding: 6px 8px; }
 .vw-diagram-error { background: var(--err-bg); color: var(--err-fg); padding: 8px; border-radius: 6px; white-space: pre-wrap; }
 .vw-diagram-error .vw-badge { background: transparent; padding: 0; font-weight: 600; }
 .vw-unsupported pre { border-left: 3px solid #d4a72c; }

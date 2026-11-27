@@ -1,0 +1,5 @@
+stage,ns
+fetch,70
+decode,35
+execute,140
+writeback,35

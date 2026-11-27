@@ -10,6 +10,8 @@ description = "Format detection, Markdown rendering and the document sandbox for
 comrak = { version = "1.2.0", default-features = false }
 ammonia = "4.2.5"
 serde = { version = "1", features = ["derive"] }
+svgbob = "0.7.6"
+pikchr = "0.1.4"
 
 [dev-dependencies]
 tempfile = "3"

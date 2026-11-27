@@ -11,9 +11,7 @@ import {
   SyntaxHighlighterBase,
 } from '@asciidoctor/core';
 import { highlightCode } from '../highlight.ts';
-
-/** Diagram kinds handled by the shared diagram pipeline (src/diagrams). */
-export const DIAGRAM_KINDS = ['wavedrom'] as const;
+import { ALL_NAMES, canonical } from '../diagrams/kinds.ts';
 
 export interface AdocMessage {
   severity: string;
@@ -119,7 +117,7 @@ class DocviewHighlighter extends HighlighterBase {
 (SyntaxHighlighter as any).register(DocviewHighlighter, 'docview');
 
 const registry = Extensions.create('docview', function (this: any) {
-  for (const kind of DIAGRAM_KINDS) {
+  for (const kind of ALL_NAMES) {
     this.block(diagramBlock(kind));
     this.blockMacro(diagramMacro(kind));
   }

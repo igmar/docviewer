@@ -5,8 +5,23 @@ use comrak::{Arena, Options, format_html, parse_document};
 use std::collections::HashSet;
 
 /// Fenced-code languages handed to the shared diagram pipeline instead of
-/// being shown as code. Keep in sync with `ui/src/diagrams/registry.ts`.
-pub const DIAGRAM_KINDS: &[&str] = &["wavedrom"];
+/// being shown as code. Keep in sync with `ui/src/diagrams/kinds.ts`.
+pub const DIAGRAM_KINDS: &[&str] = &[
+    "wavedrom", "mermaid", "graphviz", "dot", "svgbob", "ditaa", "pikchr", "vega", "vegalite", "vega-lite", "bytefield",
+    "nomnoml", "plantuml", "uml", "d2", "structurizr", "tikz", "blockdiag", "seqdiag", "nwdiag", "actdiag", "packetdiag",
+    "rackdiag", "erd", "gnuplot", "lilypond", "umlet", "bpmn", "excalidraw", "dbml", "symbolator", "smcat", "wireviz",
+    "a2s", "kroki", "meme", "msc", "syntrax",
+];
+
+/// Alternative fence names → the canonical kind.
+fn canonical_kind(kind: &str) -> &str {
+    match kind {
+        "dot" => "graphviz",
+        "vega-lite" => "vegalite",
+        "uml" => "plantuml",
+        k => k,
+    }
+}
 
 fn options() -> Options<'static> {
     let mut o = Options::default();
@@ -42,7 +57,8 @@ pub fn render(src: &str) -> String {
             NodeValue::CodeBlock(cb) if cb.fenced => {
                 let lang = cb.info.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
                 DIAGRAM_KINDS.contains(&lang.as_str()).then(|| {
-                    format!("<div class=\"vw-diagram\" data-kind=\"{lang}\">{}</div>\n", escape(&cb.literal))
+                    let kind = canonical_kind(&lang);
+                    format!("<div class=\"vw-diagram\" data-kind=\"{kind}\">{}</div>\n", escape(&cb.literal))
                 })
             }
             NodeValue::FrontMatter(fm) => Some(front_matter_html(fm)),
@@ -121,6 +137,8 @@ mod tests {
         let html = render("```wavedrom\n{ signal: [{ name: 'a<b', wave: '01' }] }\n```\n\n```rust\nfn x() {}\n```\n");
         assert!(html.contains("<div class=\"vw-diagram\" data-kind=\"wavedrom\">{ signal: [{ name: 'a&lt;b'"), "{html}");
         assert!(html.contains("<code class=\"language-rust\">"), "{html}");
+        assert!(render("```dot\ndigraph { a -> b }\n```\n").contains("data-kind=\"graphviz\""));
+        assert!(render("```mermaid\ngraph TD; A-->B\n```\n").contains("data-kind=\"mermaid\""));
     }
 
     #[test]

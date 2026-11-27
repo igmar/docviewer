@@ -333,6 +333,31 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | Themed styles for docutils classes, and code highlighting through the shared highlight.js. Math (`:math:`, `.. math::`) goes through MathJax. A problems panel lists diagnostics with file and line for all three formats; open it by clicking the message count in the status bar.
 |===
 
+== 6e. M4 results (2026-11-27)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Tier A diagrams
+| All bundled and offline, in Markdown fences, RST directives and AsciiDoc blocks (same names in all three): WaveDrom, Mermaid 12, Graphviz (@viz-js/viz, WebAssembly), svgbob, ditaa (approximated with svgbob, marked as such), pikchr, Vega 6, Vega-Lite 6, bytefield and nomnoml. svgbob, ditaa and pikchr render in Rust (`docview_core::diagrams`, the `render_diagram` command); the rest load on first use as separate chunks. Vega data URLs resolve through `doc://`, so local CSV/JSON files work and remote ones are blocked.
+
+| Tier C
+| `plantuml`, `d2`, `tikz`, `blockdiag` and the rest are recognised in every format and shown as source with a "renderer not enabled" badge. They don't count as failures.
+
+| CSP
+| `script-src` now includes `'wasm-unsafe-eval'`, which Graphviz's WebAssembly engine needs. It allows compiling WebAssembly only; JavaScript `eval` and `new Function` stay blocked. Vega runs its expressions through `vega-interpreter` instead of its eval-based code generator. bytefield's interpreter has its JIT probe disabled.
+
+| Rendering
+| Every diagram is an `<img>` with an SVG data URI. SVGs without an absolute size (mermaid's `width="100%"`, pikchr's viewBox only) now get one from their viewBox. Without it they collapsed to nothing, even though they counted as "rendered".
+
+| Testing
+| Each format's sample (`tests/corpus/diagrams/`) renders 13 blocks in WebKitGTK: 12 rendered, plus PlantUML shown as not enabled, with 0 failures. Diagram error messages now appear in the smoke report. `ui/scripts/test-diagrams.ts` checks the Node-capable renderers (labels present, broken input rejected). Rust unit tests cover svgbob and pikchr.
+
+| Cost and licences
+| The release binary is 16.7 MB (13.5 MB at M2), mostly Graphviz's engine. bytefield-svg is EPL-2.0; shipping it unmodified is fine, but the M5 about box must credit it and say where its source is.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.

@@ -53,7 +53,7 @@ async function show({ doc, fragment, reload }: DocLoaded) {
 
   docEl.innerHTML = r.html;
   highlightBlocks(docEl);
-  const [diagrams, images, math] = await Promise.all([renderDiagrams(docEl), loadImages(docEl, base), typesetMath()]);
+  const [diagrams, images, math] = await Promise.all([renderDiagrams(docEl, base), loadImages(docEl, base), typesetMath()]);
   if (gen !== generation) return;
   if (inTauri) void invoke('watch_dependencies');
   outline.rebuild();
@@ -65,6 +65,7 @@ async function show({ doc, fragment, reload }: DocLoaded) {
   statusEl.textContent =
     `${doc.format} · convert ${r.converterMs.toFixed(0)} ms · total ${total.toFixed(0)} ms` +
     (diagrams.count ? ` · ${diagrams.count} diagram(s)${diagrams.failed ? `, ${diagrams.failed} failed` : ''}` : '') +
+    (diagrams.notEnabled ? ` · ${diagrams.notEnabled} need an external renderer` : '') +
     (images.failed ? ` · ${images.failed} image(s) missing` : '') +
     (images.remote ? ` · ${images.remote} remote image(s) not loaded` : '') +
     (math.failed ? ` · math failed: ${math.failed}` : '');
@@ -133,6 +134,7 @@ function report(doc: LoadedDocument, r: Record<string, any> | null) {
       total_ms: r?.total ?? 0,
       diagrams: r?.diagrams.count ?? 0,
       diagrams_failed: r?.diagrams.failed ?? 0,
+      diagram_errors: r?.diagrams.errors ?? [],
       images: r?.images.count ?? 0,
       images_failed: r?.images.failed ?? 0,
       math: r?.math.count ?? 0,

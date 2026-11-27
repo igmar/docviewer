@@ -4,9 +4,11 @@ Read-only desktop viewer for AsciiDoc, reStructuredText and Markdown, with
 embedded diagrams (WaveDrom first). Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
-Status: **M3 done** (Linux). AsciiDoc with includes, images, math (MathJax), syntax
-highlighting, callouts and WaveDrom; reStructuredText via our own parser (docutils
-plus common Sphinx directives and roles); GitHub-flavoured Markdown. The app has open/recent/reload, live reload on save, an outline sidebar,
+Status: **M4 done** (Linux). AsciiDoc with includes, images, math (MathJax), syntax
+highlighting and callouts; reStructuredText via our own parser (docutils plus common
+Sphinx directives and roles); GitHub-flavoured Markdown. Diagrams in all three formats:
+WaveDrom, Mermaid, Graphviz, svgbob, ditaa (approximated), pikchr, Vega, Vega-Lite,
+bytefield and nomnoml, all offline. The app has open/recent/reload, live reload on save, an outline sidebar,
 light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are paused.
 
 | Keys | Action |
@@ -64,6 +66,8 @@ cargo test --workspace                        # needs ui/dist: run `npm --prefix
 cargo run -p docview-rst --example rst2html tests/corpus/basic.rst
 node ui/scripts/bench-adoc.ts DIR             # render every .adoc in DIR, report timings/errors
 node ui/scripts/compare-asciidoctor.ts DIR    # structure/text diff against Ruby asciidoctor
+node ui/scripts/test-diagrams.ts              # JS diagram renderers that run without a browser
+cargo run -p docview-core --example diagram KIND FILE   # svgbob / ditaa / pikchr to SVG
 python3 -I crates/rst/scripts/compare_docutils.py FILELIST   # text/structure diff against docutils
                                                              # (needs: cargo build --release -p docview-rst --example rst2html)
 DOCVIEW_SMOKE=1 target/release/docview FILE   # render in the real webview, print JSON, exit 1 on failure
