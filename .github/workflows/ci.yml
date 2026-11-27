@@ -32,7 +32,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb desktop-file-utils xdg-utils libfuse2t64
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb desktop-file-utils libglib2.0-bin libfuse2t64
 
       - uses: actions/setup-node@v7
         with:
@@ -99,8 +99,12 @@ jobs:
           test -x /usr/bin/docview
           desktop-file-validate /usr/share/applications/docview.desktop
           # The package registers an AsciiDoc MIME type (shared-mime-info has none).
+          # gio reads the shared-mime-info database (xdg-mime falls back to
+          # `file` when there is no desktop session, which knows no AsciiDoc).
           printf '= Title\n' > /tmp/check.adoc
-          test "$(xdg-mime query filetype /tmp/check.adoc 2>/dev/null || gio info -a standard::content-type /tmp/check.adoc | awk '/content-type/ {print $2}')" = text/x-asciidoc
+          type=$(gio info -a standard::content-type /tmp/check.adoc | awk '/content-type/ {print $2}')
+          echo "check.adoc: $type"
+          test "$type" = text/x-asciidoc
           DOCVIEW_SMOKE=1 dbus-run-session -- xvfb-run -a timeout 60 /usr/bin/docview tests/corpus/gfm.md
 
       - name: Large-file test (5 MB per format)
