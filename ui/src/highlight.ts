@@ -41,6 +41,20 @@ export function highlightBlocks(root: HTMLElement): number {
     code.classList.add('hljs');
     n++;
   }
+  // RST `:linenos:` / `:lineno-start:` / `:emphasize-lines:`.
+  for (const pre of root.querySelectorAll<HTMLElement>('pre[data-linenos], pre[data-emphasize]')) {
+    const code = pre.querySelector<HTMLElement>(':scope > code');
+    if (!code || code.classList.contains('vw-marked')) continue;
+    const numbers = pre.hasAttribute('data-linenos');
+    const highlight = (pre.dataset.emphasize ?? '').split(',').map(Number).filter((x) => x > 0);
+    code.innerHTML = markLines(code.innerHTML, { numbers, highlight });
+    code.classList.add('vw-marked');
+    if (numbers) {
+      code.classList.add('vw-linenums');
+      const start = Number(pre.dataset.linenos) || 1;
+      if (start > 1) code.style.counterReset = `vw-line ${start - 1}`;
+    }
+  }
   return n;
 }
 

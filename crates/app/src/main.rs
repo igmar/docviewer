@@ -6,6 +6,7 @@ mod menu;
 mod print;
 mod protocol;
 mod settings;
+mod sphinx;
 mod watch;
 
 use docview_core::{Format, sandbox};

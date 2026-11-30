@@ -57,7 +57,8 @@ fn for_children(b: &Block, mut f: impl FnMut(&[Block])) {
         | Block::Citation { children, .. }
         | Block::Version { children, .. }
         | Block::Domain { children, .. }
-        | Block::Only { children, .. } => f(children),
+        | Block::Only { children, .. }
+        | Block::Element { children, .. } => f(children),
         Block::Figure { legend, .. } => f(legend),
         Block::Table(t) => t.rows.iter().flat_map(|r| &r.cells).for_each(|c| f(&c.children)),
         _ => {}
@@ -106,6 +107,59 @@ struct Section<'d> {
     s: &'d crate::ast::Section,
 }
 
+/// Sphinx-style numbers (numfig): captioned figures, tables and code blocks,
+/// and labelled equations, in document order.
+#[derive(Default)]
+struct Numbers {
+    /// Element or target id → (prefix such as "Fig.", number, caption text).
+    by_id: HashMap<String, (&'static str, u32, String)>,
+    /// Block address → (prefix, number), for the caption.
+    by_block: HashMap<usize, (&'static str, u32)>,
+    fig: u32,
+    table: u32,
+    code: u32,
+    eq: u32,
+}
+
+impl Numbers {
+    fn collect(&mut self, blocks: &[Block], pending: &mut Vec<String>) {
+        for b in blocks {
+            if let Block::Target { id, .. } = b {
+                pending.push(id.clone());
+                continue;
+            }
+            let numbered = match b {
+                Block::Figure { caption: Some(c), .. } => {
+                    self.fig += 1;
+                    Some(("Fig.", self.fig, crate::inline::plain_text(c)))
+                }
+                Block::Table(t) if t.title.is_some() => {
+                    self.table += 1;
+                    Some(("Table", self.table, crate::inline::plain_text(t.title.as_deref().unwrap_or_default())))
+                }
+                Block::Literal(l) if l.caption.is_some() => {
+                    self.code += 1;
+                    Some(("Listing", self.code, crate::inline::plain_text(l.caption.as_deref().unwrap_or_default())))
+                }
+                Block::Math { label: Some(id), .. } => {
+                    self.eq += 1;
+                    self.by_id.insert(id.clone(), ("", self.eq, String::new()));
+                    None
+                }
+                _ => None,
+            };
+            if let Some((prefix, n, caption)) = numbered {
+                self.by_block.insert(b as *const Block as usize, (prefix, n));
+                for id in pending.iter() {
+                    self.by_id.insert(id.clone(), (prefix, n, caption.clone()));
+                }
+            }
+            pending.clear();
+            for_children(b, |c| self.collect(c, &mut Vec::new()));
+        }
+    }
+}
+
 pub struct Writer<'d> {
     out: String,
     doc: &'d Document,
@@ -124,6 +178,7 @@ pub struct Writer<'d> {
     line: usize,
     pub diags: Vec<Diagnostic>,
     subst_depth: usize,
+    numbers: Numbers,
 }
 
 pub fn write(doc: &Document) -> (String, Vec<Diagnostic>) {
@@ -167,6 +222,8 @@ impl<'d> Writer<'d> {
         let mut citations = HashMap::new();
         collect_citations(&doc.children, &mut citations);
         let sectnum = find_sectnum(&doc.children);
+        let mut numbers = Numbers::default();
+        numbers.collect(&doc.children, &mut Vec::new());
         Writer {
             out: String::new(),
             doc,
@@ -185,6 +242,7 @@ impl<'d> Writer<'d> {
             line: 0,
             diags,
             subst_depth: 0,
+            numbers,
         }
     }
 
@@ -234,7 +292,10 @@ impl<'d> Writer<'d> {
                 self.out.push_str("</p>\n");
             }
             Block::Transition { .. } => self.out.push_str("<hr class=\"docutils\">\n"),
-            Block::Table(t) => self.table(t),
+            Block::Table(t) => {
+                let number = self.numbers.by_block.get(&(b as *const Block as usize)).copied();
+                self.table(t, number)
+            }
             Block::BulletList { items, span } => {
                 self.line = span.start;
                 let compact = is_compact(items);
@@ -301,7 +362,10 @@ impl<'d> Writer<'d> {
                 }
                 self.out.push_str("</dl>\n");
             }
-            Block::Literal(l) => self.literal(l),
+            Block::Literal(l) => {
+                let number = self.numbers.by_block.get(&(b as *const Block as usize)).copied();
+                self.literal(l, number)
+            }
             Block::LineBlock { lines, .. } => {
                 self.out.push_str("<div class=\"line-block\">\n");
                 for (ind, content) in lines {
@@ -351,6 +415,7 @@ impl<'d> Writer<'d> {
                 self.out.push('\n');
             }
             Block::Figure { image, caption, legend, .. } => {
+                let number = self.numbers.by_block.get(&(b as *const Block as usize)).copied();
                 let align = image.align.as_deref().map(|a| format!(" class=\"align-{}\"", esc(a))).unwrap_or_default();
                 let _ = writeln!(self.out, "<figure{align}>");
                 let mut img = image.clone();
@@ -360,6 +425,7 @@ impl<'d> Writer<'d> {
                     self.out.push_str("\n<figcaption>\n");
                     if let Some(c) = caption {
                         self.out.push_str("<p>");
+                        self.caption_number(number);
                         self.inlines(c);
                         self.out.push_str("</p>\n");
                     }
@@ -392,8 +458,35 @@ impl<'d> Writer<'d> {
                 self.blocks(children);
                 self.out.push_str("</div>\n");
             }
-            Block::Math { tex, span } => {
-                let _ = writeln!(self.out, "<div class=\"math\"{}>\\[{}\\]</div>", Self::data_line(span), esc(tex));
+            Block::Math { tex, label, span } => match label.as_ref().and_then(|id| Some((id, self.numbers.by_id.get(id)?.1))) {
+                Some((id, n)) => {
+                    let _ = writeln!(
+                        self.out,
+                        "<div class=\"math\" id=\"{}\"{}><span class=\"eqno\">({n})</span>\\[{}\\]</div>",
+                        esc(id),
+                        Self::data_line(span),
+                        esc(tex)
+                    );
+                }
+                None => {
+                    let _ = writeln!(self.out, "<div class=\"math\"{}>\\[{}\\]</div>", Self::data_line(span), esc(tex));
+                }
+            },
+            Block::Element { tag, classes, attrs, inline, children, span } => {
+                let _ = write!(self.out, "<{tag}");
+                if !classes.is_empty() {
+                    let _ = write!(self.out, " class=\"{}\"", esc(&classes.join(" ")));
+                }
+                for (k, v) in attrs {
+                    let _ = write!(self.out, " {}=\"{}\"", esc(k), esc(v));
+                }
+                let _ = write!(self.out, "{}>", Self::data_line(span));
+                self.inlines(inline);
+                if !children.is_empty() {
+                    self.out.push('\n');
+                    self.blocks(children);
+                }
+                let _ = writeln!(self.out, "</{tag}>");
             }
             Block::Diagram { kind, source, span } => {
                 let _ = writeln!(
@@ -585,11 +678,19 @@ impl<'d> Writer<'d> {
         self.out.push_str(&esc(&text));
     }
 
-    fn table(&mut self, t: &'d Table) {
+    /// "Fig. 1 " before a numbered caption.
+    fn caption_number(&mut self, number: Option<(&str, u32)>) {
+        if let Some((prefix, n)) = number {
+            let _ = write!(self.out, "<span class=\"caption-number\">{prefix} {n} </span>");
+        }
+    }
+
+    fn table(&mut self, t: &'d Table, number: Option<(&str, u32)>) {
         self.line = t.span.start;
         let _ = writeln!(self.out, "<table class=\"docutils\"{}>", Self::data_line(&t.span));
         if let Some(title) = &t.title {
             self.out.push_str("<caption>");
+            self.caption_number(number);
             self.inlines(title);
             self.out.push_str("</caption>\n");
         }
@@ -627,7 +728,7 @@ impl<'d> Writer<'d> {
         self.out.push_str("</table>\n");
     }
 
-    fn literal(&mut self, l: &'d Literal) {
+    fn literal(&mut self, l: &'d Literal, number: Option<(&str, u32)>) {
         self.line = l.span.start;
         let class = match l.kind {
             LiteralKind::Doctest => "doctest-block",
@@ -636,16 +737,25 @@ impl<'d> Writer<'d> {
         };
         if let Some(c) = &l.caption {
             self.out.push_str("<div class=\"literal-block-wrapper\">\n<div class=\"code-block-caption\">");
+            self.caption_number(number);
             self.inlines(c);
             self.out.push_str("</div>\n");
         }
-        let start = l.linenos.map(|n| format!(" data-linenos=\"{n}\"")).unwrap_or_default();
-        let _ = write!(self.out, "<pre class=\"{class}\"{}{start}>", Self::data_line(&l.span));
+        // Line numbers and emphasis are drawn by the page (shared with AsciiDoc).
+        let mut extra = l.linenos.map(|n| format!(" data-linenos=\"{n}\"")).unwrap_or_default();
+        if !l.emphasize.is_empty() {
+            let list: Vec<String> = l.emphasize.iter().map(usize::to_string).collect();
+            let _ = write!(extra, " data-emphasize=\"{}\"", list.join(","));
+        }
+        let _ = write!(self.out, "<pre class=\"{class}\"{}{extra}>", Self::data_line(&l.span));
         match &l.kind {
             LiteralKind::Parsed(nodes) => self.inlines(nodes),
             _ => match &l.lang {
                 Some(lang) => {
                     let _ = write!(self.out, "<code class=\"language-{}\">{}</code>", esc(lang), esc(&l.text));
+                }
+                None if !extra.is_empty() => {
+                    let _ = write!(self.out, "<code>{}</code>", esc(&l.text));
                 }
                 None => self.out.push_str(&esc(&l.text)),
             },
@@ -735,6 +845,15 @@ impl<'d> Writer<'d> {
                 self.inlines(children);
                 self.out.push_str("</span>");
             }
+            Inline::Element { tag, attrs, children } => {
+                let _ = write!(self.out, "<{tag}");
+                for (k, v) in attrs {
+                    let _ = write!(self.out, " {}=\"{}\"", esc(k), esc(v));
+                }
+                self.out.push('>');
+                self.inlines(children);
+                let _ = write!(self.out, "</{tag}>");
+            }
             Inline::Reference { children, target } => self.reference(children, target),
             Inline::InlineTarget { id, children } => {
                 let _ = write!(self.out, "<span class=\"target\" id=\"{}\">", esc(id));
@@ -795,6 +914,7 @@ impl<'d> Writer<'d> {
                 }
             }
             RefTarget::Doc(path) => Some((doc_href(path), "internal")),
+            RefTarget::Eq(_) | RefTarget::NumRef { .. } => None, // handled by numbered_reference
             RefTarget::Term(t) => match self.resolve_name(&format!("term:{t}")) {
                 Some(h) => Some((h, "internal")),
                 None => {
@@ -807,6 +927,9 @@ impl<'d> Writer<'d> {
 
     fn reference(&mut self, children: &'d [Inline], target: &'d RefTarget) {
         let shown = crate::inline::plain_text(children);
+        if let RefTarget::Eq(name) | RefTarget::NumRef { name, .. } = target {
+            return self.numbered_reference(&shown, name, target);
+        }
         match self.href_for(target, &shown) {
             Some((href, kind)) => {
                 let _ = write!(self.out, "<a class=\"reference {kind}\" href=\"{}\">", esc(&href));
@@ -817,6 +940,38 @@ impl<'d> Writer<'d> {
                 let _ = write!(self.out, "<span class=\"problematic\" title=\"unknown target\">");
                 self.inlines(children);
                 self.out.push_str("</span>");
+            }
+        }
+    }
+
+    /// `:eq:` → "(1)", `:numref:` → "Fig. 1" (or the role's own title, with
+    /// `{number}`, `%s` and `{name}` filled in).
+    fn numbered_reference(&mut self, shown: &str, name: &str, target: &RefTarget) {
+        let key = if matches!(target, RefTarget::Eq(_)) { format!("eq:{name}") } else { name.to_string() };
+        let href = self.resolve_name(&key);
+        let number = href.as_deref().and_then(|h| h.strip_prefix('#')).and_then(|id| self.numbers.by_id.get(id)).cloned();
+        let text = match (target, &number) {
+            (RefTarget::Eq(_), Some((_, n, _))) => format!("({n})"),
+            (RefTarget::NumRef { template: Some(t), .. }, Some((_, n, caption))) => {
+                t.replace("{number}", &n.to_string()).replace("%s", &n.to_string()).replace("{name}", caption)
+            }
+            (_, Some((prefix, n, _))) => format!("{prefix} {n}"),
+            (RefTarget::NumRef { template: Some(t), .. }, None) => t.clone(),
+            _ => shown.to_string(),
+        };
+        match (href, number) {
+            (Some(h), Some(_)) => {
+                let _ = write!(self.out, "<a class=\"reference internal\" href=\"{}\">{}</a>", esc(&h), esc(&text));
+            }
+            (h, _) => {
+                let what = if matches!(target, RefTarget::Eq(_)) { "equation" } else { "numbered figure, table or code block" };
+                self.diag(Severity::Warning, format!("no {what} labelled \"{name}\""));
+                match h {
+                    Some(h) => {
+                        let _ = write!(self.out, "<a class=\"reference internal\" href=\"{}\">{}</a>", esc(&h), esc(&text));
+                    }
+                    None => self.problem(&text, &format!("no {what} labelled \"{name}\"")),
+                }
             }
         }
     }

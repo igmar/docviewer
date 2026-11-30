@@ -90,7 +90,7 @@ jobs:
           # bus, WebKitGTK waits ~30 s for a D-Bus timeout on every launch.
           run() { if [ "$RUNNER_OS" = Linux ]; then dbus-run-session -- xvfb-run -a $to "$@"; else $to "$@"; fi; }
           bin=target/release/docview; [ "$RUNNER_OS" = Windows ] && bin=target/release/docview.exe
-          for f in tests/corpus/wavedrom.adoc tests/corpus/asciidoc/main.adoc tests/corpus/asciidoc/extensions.adoc tests/corpus/antora/docs/modules/ROOT/pages/index.adoc tests/corpus/basic.rst tests/corpus/rst/features.rst tests/corpus/gfm.md tests/corpus/github.md tests/corpus/dialects.md tests/corpus/diagrams/diagrams.md tests/corpus/diagrams/diagrams.rst tests/corpus/diagrams/diagrams.adoc; do
+          for f in tests/corpus/wavedrom.adoc tests/corpus/asciidoc/main.adoc tests/corpus/asciidoc/extensions.adoc tests/corpus/antora/docs/modules/ROOT/pages/index.adoc tests/corpus/basic.rst tests/corpus/rst/features.rst tests/corpus/sphinx/extensions.rst tests/corpus/gfm.md tests/corpus/github.md tests/corpus/dialects.md tests/corpus/diagrams/diagrams.md tests/corpus/diagrams/diagrams.rst tests/corpus/diagrams/diagrams.adoc; do
             DOCVIEW_SMOKE=1 run "$bin" "$f"
           done
           # Find-in-page inside the real webview (WebKitGTK paints with <mark>).
@@ -116,6 +116,7 @@ jobs:
           check tests/corpus/asciidoc/main.adoc 'AsciiDoc feature sample'
           check tests/corpus/asciidoc/extensions.adoc 'Plain text in the third tab'  # every tab, plus the bibliography
           check tests/corpus/rst/features.rst 'RST feature sample'
+          check tests/corpus/sphinx/extensions.rst 'Knu84'  # citations resolved through conf.py
           check tests/corpus/diagrams/diagrams.adoc 'Diagram sample'
 
       - name: Install the .deb and smoke-test the installed app

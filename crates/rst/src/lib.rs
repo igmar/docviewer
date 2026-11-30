@@ -11,6 +11,7 @@ mod grid;
 mod html;
 mod inline;
 mod parser;
+mod sphinx_ext;
 mod tables;
 
 pub use ast::{Diagnostic, Document, Severity};

@@ -5,10 +5,12 @@ embedded diagrams (WaveDrom first). Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
 Status: **v1 complete on Linux; v2-M1 (printing, PDF export), v2-M2 (Markdown
-parity) and v2-M3 (AsciiDoc extensions) done**. AsciiDoc with includes, images, math (MathJax), syntax
+parity), v2-M3 (AsciiDoc extensions) and v2-M4 (Sphinx extensions) done**. AsciiDoc with includes, images, math (MathJax), syntax
 highlighting, callouts, line numbers and highlighted lines, Font Awesome icons, `[tabs]`,
 local video/audio, Antora resource IDs and xrefs, and bibtex citations; reStructuredText via our own parser (docutils plus common
-Sphinx directives and roles); Markdown as GitHub renders it (alerts, math, emoji,
+Sphinx directives and roles, numbered figures/tables/equations with `:numref:` / `:eq:`,
+code line numbers and emphasis, sphinx-design, sphinx-tabs, sphinxcontrib-bibtex through
+`conf.py`, and video embeds); Markdown as GitHub renders it (alerts, math, emoji,
 maps, STL models, `<picture>`, centred headers, front matter) plus the common
 dialects (Obsidian callouts and wiki links, MkDocs admonitions and tabs,
 Docusaurus/VuePress containers, `==mark==`, abbreviations, `[TOC]`). Diagrams in all three formats:

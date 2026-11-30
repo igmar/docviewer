@@ -65,8 +65,15 @@ async function show({ doc, fragment, reload }: DocLoaded) {
 
   docEl.innerHTML = r.html;
   applyExtras(docEl);
+  if (docEl.querySelector('span.vw-octicon')) {
+    await import('./app/octicons.ts').then((m) => m.fillOcticons(docEl));
+    if (gen !== generation) return;
+  }
   if (r.attributes && /\b(cite(np)?:\[|bibliography::\[\])/.test(r.html)) {
     await bibliography(docEl, base, r);
+    if (gen !== generation) return;
+  } else if (doc.format === 'rst' && /vw-(cite|bibliography)-src/.test(r.html)) {
+    await sphinxBibliography(docEl, base, doc, r);
     if (gen !== generation) return;
   }
   highlightBlocks(docEl);
@@ -108,6 +115,27 @@ async function bibliography(doc: HTMLElement, base: string, r: Rendered) {
     r.messages.push({ severity: 'WARN', text: `bibliography: ${(e as Error).message}` });
   }
   const out = applyBibliography(doc, { bib, style: r.attributes?.bibtexStyle, order: r.attributes?.bibtexOrder });
+  for (const key of out.missing) r.messages.push({ severity: 'WARN', text: `citation to unknown bibliography entry "${key}"` });
+}
+
+/** sphinxcontrib-bibtex: the .bib files named in conf.py. */
+async function sphinxBibliography(doc: HTMLElement, base: string, loaded: LoadedDocument, r: Rendered) {
+  const { applySphinxBibliography } = await import('./app/bibtex.ts');
+  const cfg = loaded.bibtex;
+  const texts: string[] = [];
+  for (const file of cfg?.files ?? []) {
+    try {
+      const res = await fetch(new URL(file, base));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      texts.push(await res.text());
+    } catch (e) {
+      r.messages.push({ severity: 'WARN', text: `bibliography: cannot read ${file}: ${(e as Error).message}` });
+    }
+  }
+  if (doc.querySelector('.vw-bibliography-src') && !cfg?.files.length) {
+    r.messages.push({ severity: 'WARN', text: 'bibliography: no bibtex_bibfiles in a conf.py next to the document or above it' });
+  }
+  const out = applySphinxBibliography(doc, { bib: texts.join('\n'), style: cfg?.style, referenceStyle: cfg?.reference_style });
   for (const key of out.missing) r.messages.push({ severity: 'WARN', text: `citation to unknown bibliography entry "${key}"` });
 }
 

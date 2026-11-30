@@ -21,6 +21,8 @@ export interface LoadedDocument {
   load_ms: number;
   /** Directory relative to the document root, URL-encoded, trailing `/`. */
   base: string;
+  /** RST: sphinxcontrib-bibtex settings from the project's conf.py. */
+  bibtex?: { files: string[]; style: string | null; reference_style: string | null } | null;
 }
 
 export interface DocLoaded {

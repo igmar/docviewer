@@ -49,6 +49,7 @@
 
   a { color: var(--accent); text-decoration: none; }
   a[data-print-url]::after { content: ' (' attr(data-print-url) ')'; font-size: 0.85em; color: var(--muted); word-break: break-all; }
+  .sd-btn a[data-print-url]::after, .sd-badge a[data-print-url]::after, .sd-stretched-link a::after { content: none; }
 
   pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
   .vw-diagram, .stemblock, div.math, mjx-container[display='true'] { overflow: visible; }
@@ -60,7 +61,7 @@
     page-break-after: avoid;
   }
   figure, .imageblock, .vw-diagram-block, .vw-diagram, img, tr, li > p, blockquote, dl.field-list,
-  .admonitionblock, div.admonition, .markdown-alert, .vw-stl, nav.vw-toc, .sidebarblock, aside.topic, aside.sidebar,
+  .admonitionblock, div.admonition, .markdown-alert, .vw-stl, nav.vw-toc, .sd-grid, table.hlist, details.sd-dropdown, .sidebarblock, aside.topic, aside.sidebar,
   .literal-block-wrapper, .listingblock, pre, mjx-container, aside.footnote, aside.citation {
     break-inside: avoid;
     page-break-inside: avoid;
@@ -79,6 +80,12 @@
   .vw-tabs-ready > .vw-tab:not(.vw-active) { display: block; }
   .vw-tab::before { content: attr(data-title); display: block; font-weight: 600; border-bottom: 1px solid var(--border); margin: 0.6em 0 0.3em; }
   .vw-stl-caption { display: none; }
+  a.vw-video-link { display: block; }
+  /* WebKit mis-sizes flex columns inside grid cells when paginating: plain blocks on paper. */
+  .sd-grid-item, .sd-card { display: block; }
+  /* A standalone card stays whole (cards inside a grid go with the grid). */
+  #vw-doc > .sd-card, .vw-tab > .sd-card { break-inside: avoid; }
+  .vw-video-note { display: none; }
 
   /* Diagnostics markers are for the screen. */
   #vw-doc .problematic { text-decoration: none; color: inherit; }

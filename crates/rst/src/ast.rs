@@ -74,7 +74,9 @@ pub enum Block {
     Topic { class: &'static str, title: Option<Vec<Inline>>, children: Vec<Block>, span: Span },
     Rubric { content: Vec<Inline>, span: Span },
     Container { classes: Vec<String>, children: Vec<Block>, span: Span },
-    Math { tex: String, span: Span },
+    /// Display math; `label` is the element id of a labelled (numbered)
+    /// equation (`.. math:: :label:`).
+    Math { tex: String, label: Option<String>, span: Span },
     Diagram { kind: String, source: String, span: Span },
     /// Sanitized raw HTML (`.. raw:: html`).
     RawHtml { html: String, span: Span },
@@ -93,6 +95,9 @@ pub enum Block {
     Only { expr: String, children: Vec<Block>, span: Span },
     /// Recognised but not rendered: shown verbatim with a badge.
     Unsupported { kind: String, text: String, span: Span },
+    /// A plain HTML element (sphinx-design cards and grids, tabs, hlist,
+    /// videos, bibliography): inline content first, then child blocks.
+    Element { tag: &'static str, classes: Vec<String>, attrs: Vec<(String, String)>, inline: Vec<Inline>, children: Vec<Block>, span: Span },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -148,6 +153,8 @@ pub struct Literal {
     pub kind: LiteralKind,
     pub lang: Option<String>,
     pub linenos: Option<u32>,
+    /// 1-based lines to emphasise (`:emphasize-lines:`).
+    pub emphasize: Vec<usize>,
     pub caption: Option<Vec<Inline>>,
     pub span: Span,
 }
@@ -228,6 +235,8 @@ pub enum Inline {
     SubstitutionRef { name: String, target: Option<RefTarget> },
     /// Markup that could not be resolved: shown as text, flagged.
     Problem { text: String, message: String },
+    /// A plain HTML element (badges, icons, citation markers).
+    Element { tag: &'static str, attrs: Vec<(String, String)>, children: Vec<Inline> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -240,6 +249,11 @@ pub enum RefTarget {
     Doc(String),
     /// A glossary term (`:term:`), normalized.
     Term(String),
+    /// `:eq:` — a labelled equation, normalized label; shown as "(n)".
+    Eq(String),
+    /// `:numref:` — a numbered figure, table or code block; `template` is
+    /// an explicit title such as "Figure {number}".
+    NumRef { name: String, template: Option<String> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

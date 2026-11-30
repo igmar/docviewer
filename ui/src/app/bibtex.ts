@@ -414,3 +414,134 @@ function citeItems(spec: string): { key: string; locator?: string }[] {
       return m ? { key: m[1], locator: m[2]?.trim() || undefined } : { key: s };
     });
 }
+
+// --- sphinxcontrib-bibtex ----------------------------------------------------
+// RST arrives with markers from Rust: `span.vw-cite-src[data-keys][data-mode]`
+// (`:cite:p:` → p, `:cite:t:` → t) and `div.vw-bibliography-src`. Styles
+// follow the project's conf.py: `bibtex_default_style` (pybtex: alpha — the
+// default — plain, unsrt, unsrtalpha) and `bibtex_reference_style` (label —
+// the default — author_year, super).
+
+export interface SphinxBibOptions {
+  bib: string;
+  style?: string | null;
+  referenceStyle?: string | null;
+}
+
+/** pybtex "alpha" labels: Knu84, LT78, GBM+03; a/b suffixes for clashes. */
+function alphaLabels(keys: string[], entries: Map<string, BibEntry>): Map<string, string> {
+  const base = new Map<string, string>();
+  for (const k of keys) {
+    const e = entries.get(k)!;
+    const names = authorNames(e).map((n) => n.last.replace(/^(von|van|de|der|den|la|le|du|di|da)\s+/gi, ''));
+    let label: string;
+    if (names.length === 0) label = (field(e, 'title') || k).slice(0, 3);
+    else if (names.length === 1) label = names[0].slice(0, 3);
+    else label = names.slice(0, names.length > 4 ? 3 : 4).map((n) => n[0]).join('') + (names.length > 4 ? '+' : '');
+    const y = year(e);
+    base.set(k, label + (/^\d{4}$/.test(y) ? y.slice(2) : ''));
+  }
+  const counts = new Map<string, number>();
+  for (const l of base.values()) counts.set(l, (counts.get(l) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const out = new Map<string, string>();
+  for (const k of keys) {
+    const l = base.get(k)!;
+    if ((counts.get(l) ?? 0) > 1) {
+      const n = seen.get(l) ?? 0;
+      seen.set(l, n + 1);
+      out.set(k, l + String.fromCharCode(97 + n));
+    } else out.set(k, l);
+  }
+  return out;
+}
+
+/** Fill sphinxcontrib-bibtex markers. Without a bibliography directive or
+ *  any .bib entries, `:cite:` is docutils' title reference: shown as <cite>. */
+export function applySphinxBibliography(doc: HTMLElement, opts: SphinxBibOptions): BibResult {
+  const markers = Array.from(doc.querySelectorAll<HTMLElement>('span.vw-cite-src'));
+  const lists = Array.from(doc.querySelectorAll<HTMLElement>('div.vw-bibliography-src'));
+  const entries = new Map(parseBibtex(opts.bib).map((e) => [e.key, e]));
+  if (lists.length === 0 && entries.size === 0) {
+    for (const m of markers) {
+      const c = document.createElement('cite');
+      c.textContent = (m.dataset.keys ?? '').split(',').join(', ');
+      m.replaceWith(c);
+    }
+    return { citations: 0, missing: [] };
+  }
+  const pyStyle = (opts.style ?? 'alpha').toLowerCase();
+  const refStyle = (opts.referenceStyle ?? 'label').toLowerCase();
+  const authorYear = refStyle.startsWith('author_year');
+  const superscript = refStyle.startsWith('super');
+
+  const cited: string[] = [];
+  for (const m of markers) for (const k of (m.dataset.keys ?? '').split(',')) if (k && !cited.includes(k)) cited.push(k);
+  const showAll = lists.some((l) => l.hasAttribute('data-all'));
+  let listed = (showAll ? [...entries.keys()] : cited).filter((k) => entries.has(k));
+  const labels = pyStyle.includes('alpha') ? alphaLabels(listed, entries) : null;
+  if (pyStyle !== 'unsrt' && pyStyle !== 'unsrtalpha') {
+    listed = [...listed].sort((a, b) =>
+      labels
+        ? labels.get(a)!.localeCompare(labels.get(b)!)
+        : citeLabel(entries.get(a)!).localeCompare(citeLabel(entries.get(b)!)) || year(entries.get(a)!).localeCompare(year(entries.get(b)!)),
+    );
+  }
+  const label = (k: string) => labels?.get(k) ?? String(listed.indexOf(k) + 1);
+  const missing = new Set<string>();
+
+  for (const m of markers) {
+    const keys = (m.dataset.keys ?? '').split(',').filter(Boolean);
+    const textual = m.dataset.mode === 't';
+    const frag = document.createDocumentFragment();
+    const links = keys.map((key) => {
+      const e = entries.get(key);
+      const a = document.createElement('a');
+      a.className = 'vw-cite';
+      if (!e) {
+        missing.add(key);
+        a.classList.add('vw-cite-missing');
+        a.textContent = `${key}?`;
+        a.title = `No entry "${key}" in the bibliography`;
+        return { a, e };
+      }
+      a.href = `#_bibliography_${key}`;
+      a.title = latexToText(e.fields.title ?? key);
+      a.textContent = authorYear ? (textual ? `${citeLabel(e)} (${year(e)})` : `${citeLabel(e)}, ${year(e)}`) : label(key);
+      return { a, e };
+    });
+    if (authorYear) {
+      if (!textual) frag.append('(');
+      links.forEach(({ a }, i) => frag.append(...(i ? ['; ', a] : [a])));
+      if (!textual) frag.append(')');
+    } else if (textual) {
+      links.forEach(({ a, e }, i) => {
+        if (i) frag.append(', ');
+        frag.append(`${e ? citeLabel(e) : ''} [`, a, ']');
+      });
+    } else if (superscript) {
+      const sup = document.createElement('sup');
+      links.forEach(({ a }, i) => sup.append(...(i ? [',', a] : [a])));
+      frag.append(sup);
+    } else {
+      frag.append('[');
+      links.forEach(({ a }, i) => frag.append(...(i ? [', ', a] : [a])));
+      frag.append(']');
+    }
+    m.replaceWith(frag);
+  }
+
+  lists.forEach((div, n) => {
+    const list = document.createElement('div');
+    list.className = `vw-bibliography ${authorYear ? 'vw-bib-author-date' : 'vw-bib-numeric'}`;
+    for (const key of listed) {
+      const e = entries.get(key)!;
+      const item = document.createElement('p');
+      if (n === 0) item.id = `_bibliography_${key}`;
+      item.innerHTML = (authorYear ? '' : `<span class="vw-bib-num">[${esc(label(key))}]</span> `) + formatEntry(e, authorYear ? 'author-date' : 'numeric');
+      list.append(item);
+    }
+    div.replaceWith(list);
+  });
+  return { citations: markers.length, missing: [...missing] };
+}

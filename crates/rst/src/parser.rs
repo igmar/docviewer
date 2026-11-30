@@ -303,6 +303,7 @@ impl<'o> Parser<'o> {
                 kind: LiteralKind::Doctest,
                 lang: Some("pycon".into()),
                 linenos: None,
+                emphasize: Vec::new(),
                 caption: None,
                 span: Self::span(&lines[i..j]),
             })));
@@ -390,6 +391,7 @@ impl<'o> Parser<'o> {
                 kind: LiteralKind::Literal,
                 lang,
                 linenos: None,
+                emphasize: Vec::new(),
                 caption: None,
                 span: Self::span(&lines[k..end]),
             })));
@@ -407,6 +409,7 @@ impl<'o> Parser<'o> {
                 kind: LiteralKind::Literal,
                 lang: None,
                 linenos: None,
+                emphasize: Vec::new(),
                 caption: None,
                 span: Self::span(&lines[k..end]),
             })));

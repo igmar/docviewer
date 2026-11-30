@@ -41,6 +41,7 @@ pub fn plain_text(nodes: &[Inline]) -> String {
                 s.push_str(&plain_text(c))
             }
             Inline::Span { children, .. }
+            | Inline::Element { children, .. }
             | Inline::Reference { children, .. }
             | Inline::InlineTarget { children, .. } => s.push_str(&plain_text(children)),
             Inline::Problem { text, .. } => s.push_str(text),
@@ -549,7 +550,7 @@ impl P<'_, '_> {
                 Some((t, title)) => Inline::Abbr { text: t, title: Some(title) },
                 None => Inline::Abbr { text, title: None },
             },
-            "title-reference" | "title" | "t" | "cite" => Inline::TitleRef(vec![Inline::Text(text)]),
+            "title-reference" | "title" | "t" => Inline::TitleRef(vec![Inline::Text(text)]),
             "kbd" => Inline::Kbd(text),
             "pep-reference" | "pep" => match text.trim().parse::<u32>() {
                 Ok(n) => link(format!("PEP {n}"), format!("https://peps.python.org/pep-{n:04}/")),
@@ -560,7 +561,42 @@ impl P<'_, '_> {
                 Err(_) => self.problem(name, &raw_text, "RFC number must be a number"),
             },
             // Sphinx cross-references, resolved within this file.
-            "ref" | "numref" | "any" | "std:ref" => {
+            "eq" | "math:numref" => {
+                let (_, target) = split_title_target(&text);
+                Inline::Reference { children: vec![Inline::Text(target.clone())], target: RefTarget::Eq(normalize_name(&target)) }
+            }
+            "numref" | "std:numref" => {
+                let (title, target) = split_title_target(&text);
+                Inline::Reference {
+                    children: vec![Inline::Text(target.clone())],
+                    target: RefTarget::NumRef { name: normalize_name(&target), template: title },
+                }
+            }
+            // sphinxcontrib-bibtex: the page formats these from the .bib files.
+            // (Plain docutils' `:cite:` is a title reference; the page shows it
+            // that way when the document has no bibliography.)
+            "cite" | "cite:p" | "cite:ps" | "cite:alp" | "cite:alps" | "cite:empty" | "footcite" | "footcite:p" | "footcite:ps" => cite(&text, "p"),
+            "cite:t" | "cite:ts" | "cite:ct" | "cite:cts" | "cite:author" | "cite:authors" | "cite:authorpar" | "footcite:t" | "footcite:ts" => {
+                cite(&text, "t")
+            }
+            "cite:year" | "cite:yearpar" | "cite:label" | "cite:labelpar" | "cite:text" | "cite:num" | "cite:nump" => {
+                cite(&text, "p")
+            }
+            // sphinx-design badges and icons.
+            "octicon" => crate::sphinx_ext::octicon(&text, None),
+            "fa" | "fas" | "far" | "fab" => {
+                let family = match lower.as_str() {
+                    "far" => "fa-regular",
+                    "fab" => "fa-brands",
+                    _ => "fa-solid",
+                };
+                let mut it = text.split(';').map(str::trim);
+                let name = it.next().unwrap_or("").trim_start_matches("fa-");
+                let extra = it.nth(1).unwrap_or("");
+                Inline::Element { tag: "i", attrs: vec![("class".into(), format!("{family} fa-{name} {extra}").trim().to_string())], children: Vec::new() }
+            }
+            _ if lower == "bdg" || lower.starts_with("bdg-") => badge(&lower, &text),
+            "ref" | "any" | "std:ref" => {
                 let (label, target) = split_title_target(&text);
                 Inline::Reference {
                     children: vec![Inline::Text(label.unwrap_or_else(|| target.clone()))],
@@ -664,6 +700,44 @@ fn split_paren(s: &str) -> Option<(String, String)> {
     let open = body.rfind('(')?;
     let text = body[..open].trim();
     (!text.is_empty()).then(|| (text.to_string(), body[open + 1..].trim().to_string()))
+}
+
+/// A citation marker for the page: keys and mode ("p" = parenthetical,
+/// "t" = textual).
+fn cite(text: &str, mode: &str) -> Inline {
+    let keys: Vec<&str> = text.split(',').map(str::trim).filter(|k| !k.is_empty()).collect();
+    Inline::Element {
+        tag: "span",
+        attrs: vec![("class".into(), "vw-cite-src".into()), ("data-keys".into(), keys.join(",")), ("data-mode".into(), mode.into())],
+        children: vec![Inline::Text(format!("[{}]", keys.join(", ")))],
+    }
+}
+
+/// sphinx-design badges: `bdg`, `bdg-primary`, `bdg-primary-line`,
+/// `bdg-link-primary` (text <url>), `bdg-ref-primary` (text <label>).
+fn badge(role: &str, text: &str) -> Inline {
+    let rest = role.strip_prefix("bdg").unwrap_or("").trim_start_matches('-');
+    let (kind, rest) = match rest.split_once('-') {
+        Some(("link", r)) => ("link", r),
+        Some(("ref", r)) => ("ref", r),
+        _ if rest == "link" || rest == "ref" => (rest, ""),
+        _ => ("", rest),
+    };
+    let (color, line) = match rest.strip_suffix("-line") {
+        Some(c) => (c, true),
+        None => (rest, false),
+    };
+    let color = if color.is_empty() { "secondary" } else { color };
+    let class = format!("sd-badge sd-bg-{color}{}", if line { " sd-badge-line" } else { "" });
+    let content = match kind {
+        "link" | "ref" => {
+            let (label, target) = split_title_target(text);
+            let target_ref = if kind == "link" { RefTarget::Uri(target.clone()) } else { RefTarget::Name(normalize_name(&target)) };
+            vec![Inline::Reference { children: vec![Inline::Text(label.unwrap_or(target))], target: target_ref }]
+        }
+        _ => vec![Inline::Text(text.to_string())],
+    };
+    Inline::Element { tag: "span", attrs: vec![("class".into(), class)], children: content }
 }
 
 #[cfg(test)]

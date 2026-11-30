@@ -38,6 +38,9 @@ pub struct LoadedDocument {
     /// Files read while converting (RST includes), for live reload.
     #[serde(skip)]
     pub dependencies: Vec<PathBuf>,
+    /// RST with sphinxcontrib-bibtex citations: the .bib files and styles
+    /// from the project's conf.py.
+    pub bibtex: Option<crate::sphinx::Bibtex>,
 }
 
 /// RST file access: relative to the including file, confined to the root.
@@ -75,6 +78,7 @@ pub fn load(path: &Path, root: &Path) -> Result<LoadedDocument, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{shown}: {e}"))?;
     let text = String::from_utf8_lossy(&bytes).into_owned();
     let mut dependencies = Vec::new();
+    let mut bibtex = None;
     let (html, diagnostics) = match format {
         Format::Rst => {
             let resolver = SandboxResolver { root, main: path };
@@ -82,6 +86,12 @@ pub fn load(path: &Path, root: &Path) -> Result<LoadedDocument, String> {
             let opts = docview_rst::Options { resolver: Some(&resolver), sanitize_html: Some(&sanitize) };
             let r = docview_rst::render(&text, &opts);
             dependencies = r.dependencies.into_iter().map(PathBuf::from).collect();
+            if r.html.contains("vw-cite-src") || r.html.contains("vw-bibliography-src") {
+                bibtex = crate::sphinx::bibtex(path, root);
+                if let Some(b) = &bibtex {
+                    dependencies.extend(b.dependencies.iter().cloned());
+                }
+            }
             let diags = r
                 .diagnostics
                 .into_iter()
@@ -107,6 +117,7 @@ pub fn load(path: &Path, root: &Path) -> Result<LoadedDocument, String> {
         load_ms: t0.elapsed().as_secs_f64() * 1000.0,
         base: String::new(),
         dependencies,
+        bibtex,
     })
 }
 

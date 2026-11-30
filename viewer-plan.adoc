@@ -444,6 +444,30 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | Clicking Antora xrefs (the resolver is unit-tested; the click goes through `open_link`). Seeking in long videos (the whole file is fetched first).
 |===
 
+== 6j. v2-M4 results: Sphinx extensions (2026-11-30)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| Code
+| `:linenos:`, `:lineno-start:` and `:emphasize-lines:` (also on `literalinclude`), drawn by the same line markup as AsciiDoc. `:name:` on code blocks, figures and tables now emits its anchor (it was registered without one).
+| Numbering
+| As Sphinx with `numfig`: captioned figures, tables and code blocks are numbered in document order ("Fig. 1", "Table 1", "Listing 1" before the caption); `:numref:` shows the number, or its own title with `{number}`, `%s` and `{name}` filled in. `.. math:: :label:` equations get "(n)" and `:eq:` links to them. Unknown labels are flagged.
+| sphinx-design
+| `grid` (the widest column count), `grid-item`, `grid-item-card` and `card` (header `^^^`, footer `+++`, title, `:link:` over the whole card, top/bottom images), `dropdown` (`:open:`, `:color:`, `:icon:`), `tab-set` / `tab-item` and `tab-set-code` on the shared tab component, `button-link` / `button-ref`, `div`, badges (`bdg-*`, `-line`, `link`, `ref`), `:octicon:` (GitHub Octicons, MIT, a separate chunk loaded only when used) and `:fa:` / `:fas:` / `:far:` / `:fab:` (the bundled Font Awesome).
+| sphinx-tabs, hlist, videos
+| `tabs` / `tab` / `group-tab` / `code-tab` as real tabs. `hlist` splits its list into `:columns:`. `youtube` / `vimeo` become links; `video` (sphinxcontrib-video) plays local files like AsciiDoc's.
+| Bibtex
+| sphinxcontrib-bibtex: `:cite:p:`, `:cite:t:` (and the other `cite:` / `footcite` variants as one of the two), `.. bibliography::` (`:all:`; `:filter:` is noted and ignored). The `.bib` files and styles come from the nearest `conf.py` (read as text, never run): `bibtex_bibfiles`, `bibtex_default_style` (pybtex alpha labels such as [Knu84] by default; plain/unsrt numbers) and `bibtex_reference_style` (label, author_year, super). The conf.py and .bib files are watched for live reload. Without a bibliography, `:cite:` stays docutils' title reference.
+| Also
+| Unprefixed Python-domain directives (`classmethod`, `staticmethod`, `decorator`, `property`, `type`) are shown as domain objects instead of "unsupported".
+| Verified
+| `tests/corpus/sphinx/` (a small project with conf.py and refs.bib) renders in WebKitGTK and exports to PDF with citations resolved; checked on screen (dark theme) and on paper. The 386-file docutils comparison is byte-identical to the previous release (0 crashes). 5 new RST tests, 2 for conf.py parsing.
+| Not covered by automated tests
+| pybtex's exact formatting (ours is close, not identical). sphinx-design's responsive column counts (the widest is used; one column below 640 px).
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
@@ -534,7 +558,7 @@ Tabs or multi-window, side-by-side source view, Sphinx-project mode (`toctree` n
 . *Maps* (`geojson` / `topojson`): offline shapes only, or an opt-in online base map (OpenStreetMap tiles; sends map requests to a third party)?
 . *Tier C:* local tools, a self-hosted Kroki URL, or both?
 . *MyST Markdown* (Sphinx-flavoured Markdown: ```` ```{note} ```` directives, `{role}` syntax): in v2 or later?
-. *Bibtex citations* in AsciiDoc and RST: needed? (AsciiDoc done in v2-M3, small and self-contained; RST in M4 unless you say otherwise.)
+. *Bibtex citations*: done for AsciiDoc (v2-M3) and Sphinx (v2-M4).
 
 .v1
 

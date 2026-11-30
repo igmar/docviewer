@@ -21,17 +21,17 @@ pub(crate) struct Parts {
 }
 
 impl Parts {
-    fn opt(&self, name: &str) -> Option<&str> {
+    pub(crate) fn opt(&self, name: &str) -> Option<&str> {
         self.options.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
-    fn flag(&self, name: &str) -> bool {
+    pub(crate) fn flag(&self, name: &str) -> bool {
         self.opt(name).is_some()
     }
 }
 
 /// Split a directive block. `first` is the text after `name::` on the first
 /// line; `body` the dedented following lines.
-fn split(first: &str, at: &Line, body: &[Line], takes_args: bool) -> Parts {
+pub(crate) fn split(first: &str, at: &Line, body: &[Line], takes_args: bool) -> Parts {
     let mut block: Vec<Line> = Vec::with_capacity(body.len() + 1);
     block.push(Line { text: first.to_string(), ..at.clone() });
     block.extend(body.iter().cloned());
@@ -105,6 +105,9 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
     if DIAGRAMS.contains(&name) || name == "digraph" || name == "graph" {
         return diagram(p, name, first, body, at, span);
     }
+    if crate::sphinx_ext::NAMES.contains(&name) {
+        return crate::sphinx_ext::run(p, name, first, body, at, span);
+    }
     match name {
         "admonition" => {
             let parts = split(first, at, body, true);
@@ -122,6 +125,7 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
         }
         "figure" => {
             let parts = split(first, at, body, true);
+            let mut out = named(p, &parts, span);
             let img = image(&parts);
             let content = parts.content.clone();
             let cap_end = content.iter().position(blank).unwrap_or(content.len());
@@ -133,18 +137,23 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
                 let legend = p.sub_body(content.get(cap_end..).unwrap_or(&[]));
                 (Some(cap), legend)
             };
-            block(Block::Figure { image: img, caption, legend, span })
+            out.push(Item::Block(Block::Figure { image: img, caption, legend, span }));
+            out
         }
         "code" | "code-block" | "sourcecode" => {
             let parts = split(first, at, body, true);
             let lang = (!parts.args.is_empty()).then(|| parts.args.split_whitespace().next().unwrap().to_lowercase()).or_else(|| p.highlight.clone());
-            let linenos = parts.opt("number-lines").map(|v| v.parse().unwrap_or(1)).or(parts.flag("linenos").then_some(1));
+            let linenos = parts
+                .opt("number-lines")
+                .or(parts.opt("lineno-start"))
+                .map(|v| v.trim().parse().unwrap_or(1))
+                .or(parts.flag("linenos").then_some(1));
             let caption = parts.opt("caption").map(|c| p.inline(c, at));
             let text = dedent_code(&parts.content, parts.opt("dedent"));
-            if let Some(name) = parts.opt("name") {
-                target_here(p, name);
-            }
-            block(Block::Literal(Literal { text, kind: LiteralKind::Code, lang, linenos, caption, span }))
+            let emphasize = parts.opt("emphasize-lines").map(|e| line_numbers(e, text.lines().count())).unwrap_or_default();
+            let mut out = named(p, &parts, span);
+            out.push(Item::Block(Block::Literal(Literal { text, kind: LiteralKind::Code, lang, linenos, emphasize, caption, span })));
+            out
         }
         // sphinx.ext.doctest: show the session/code as a literal block.
         "doctest" | "testcode" | "testoutput" | "testsetup" | "testcleanup" => {
@@ -157,25 +166,32 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
                 "testcode" => (LiteralKind::Code, Some("python".to_string())),
                 _ => (LiteralKind::Literal, None),
             };
-            block(Block::Literal(Literal { text: join_text(&parts.content), kind, lang, linenos: None, caption: None, span }))
+            block(Block::Literal(Literal { text: join_text(&parts.content), kind, lang, linenos: None, emphasize: Vec::new(), caption: None, span }))
         }
         "parsed-literal" => {
             let parts = split(first, at, body, false);
             let text = join_text(&parts.content);
             let nodes = p.inline(&text, at);
-            block(Block::Literal(Literal { text, kind: LiteralKind::Parsed(nodes), lang: None, linenos: None, caption: None, span }))
+            block(Block::Literal(Literal { text, kind: LiteralKind::Parsed(nodes), lang: None, linenos: None, emphasize: Vec::new(), caption: None, span }))
         }
         "math" => {
             let parts = split(first, at, body, true);
+            // `:label:` numbers the equation (Sphinx); `:eq:` refers to it.
+            let mut label = parts.opt("label").or(parts.opt("name")).map(str::trim).filter(|l| !l.is_empty()).map(|l| {
+                let id = p.ids.make(&format!("equation-{l}"));
+                p.defs.targets.push((format!("eq:{}", normalize_name(l)), TargetKind::Internal(id.clone())));
+                p.defs.targets.push((normalize_name(l), TargetKind::Internal(id.clone())));
+                id
+            });
             let mut out = Vec::new();
+            let mut chunks: Vec<String> = Vec::new();
             if !parts.args.is_empty() {
-                out.push(Item::Block(Block::Math { tex: parts.args.clone(), span }));
+                chunks.push(parts.args.clone());
             }
             // Blank-line separated blocks are separate equations.
-            for chunk in parts.content.split(blank) {
-                if !chunk.is_empty() {
-                    out.push(Item::Block(Block::Math { tex: join_text(chunk), span }));
-                }
+            chunks.extend(parts.content.split(blank).filter(|c| !c.is_empty()).map(join_text));
+            for tex in chunks {
+                out.push(Item::Block(Block::Math { tex, label: label.take(), span }));
             }
             out
         }
@@ -186,6 +202,7 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
         "table" => {
             let parts = split(first, at, body, true);
             let title = (!parts.args.is_empty()).then(|| p.inline(&parts.args, at));
+            let mut out = named(p, &parts, span);
             let mut blocks = p.sub_body(&parts.content);
             for b in &mut blocks {
                 if let Block::Table(t) = b {
@@ -193,7 +210,8 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
                     break;
                 }
             }
-            blocks.into_iter().map(Item::Block).collect()
+            out.extend(blocks.into_iter().map(Item::Block));
+            out
         }
         "contents" => {
             let parts = split(first, at, body, true);
@@ -226,8 +244,8 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
             let parts = split(first, at, body, false);
             block(p.block_quote(&parts.content, Some(name.to_string())))
         }
-        "compound" | "container" | "class" | "hlist" | "centered" | "tab" | "tabs" | "group-tab" | "code-tab" => {
-            let takes_args = matches!(name, "container" | "class" | "centered" | "tab" | "group-tab" | "code-tab");
+        "compound" | "container" | "class" | "centered" => {
+            let takes_args = matches!(name, "container" | "class" | "centered");
             let parts = split(first, at, body, takes_args);
             let mut cls: Vec<String> = match name {
                 "container" | "class" => parts.args.split_whitespace().map(str::to_string).collect(),
@@ -235,7 +253,7 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
             };
             cls.extend(classes(&parts));
             let mut children = Vec::new();
-            if matches!(name, "tab" | "group-tab" | "code-tab" | "centered") && !parts.args.is_empty() {
+            if name == "centered" && !parts.args.is_empty() {
                 children.push(Block::Rubric { content: p.inline(&parts.args, at), span });
             }
             children.extend(p.sub_body(&parts.content));
@@ -350,13 +368,13 @@ pub(crate) fn run(p: &mut Parser, name: &str, first: &str, body: &[Line], at: &L
         "productionlist" => {
             let parts = split(first, at, body, true);
             let text = join_text(&parts.content);
-            block(Block::Literal(Literal { text, kind: LiteralKind::Literal, lang: None, linenos: None, caption: None, span }))
+            block(Block::Literal(Literal { text, kind: LiteralKind::Literal, lang: None, linenos: None, emphasize: Vec::new(), caption: None, span }))
         }
         _ if name.starts_with("auto") => {
             p.diag(at, Severity::Info, format!("\"{name}\" needs Sphinx to run code; not rendered"));
             block(Block::Unsupported { kind: format!("{name} (needs Sphinx)"), text: raw_text(first, body, name), span })
         }
-        _ if name.contains(':') || matches!(name, "function" | "class" | "method" | "attribute" | "data" | "exception" | "envvar" | "option" | "describe" | "object") => {
+        _ if name.contains(':') || matches!(name, "function" | "class" | "method" | "classmethod" | "staticmethod" | "decorator" | "decoratormethod" | "property" | "type" | "attribute" | "data" | "exception" | "envvar" | "option" | "describe" | "object") => {
             let parts = split(first, at, body, true);
             let children = p.sub_body(&parts.content);
             block(Block::Domain { directive: name.to_string(), signature: parts.args, children, span })
@@ -377,9 +395,34 @@ fn raw_text(first: &str, body: &[Line], name: &str) -> String {
     s
 }
 
-fn target_here(p: &mut Parser, name: &str) {
-    let id = p.ids.make(name);
-    p.defs.targets.push((normalize_name(name), TargetKind::Internal(id)));
+/// `:name:` on a directive: a target, with its anchor placed before the block.
+fn named(p: &mut Parser, parts: &Parts, span: Span) -> Vec<Item> {
+    match parts.opt("name").map(str::trim).filter(|n| !n.is_empty()) {
+        Some(name) => {
+            let id = p.ids.make(name);
+            p.defs.targets.push((normalize_name(name), TargetKind::Internal(id.clone())));
+            vec![Item::Block(Block::Target { id, span })]
+        }
+        None => Vec::new(),
+    }
+}
+
+/// Sphinx line specs: "1,3-5,8-" → [1, 3, 4, 5, 8, …, total].
+pub(crate) fn line_numbers(spec: &str, total: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        match part.split_once('-') {
+            Some((a, b)) => {
+                let start = a.trim().parse().unwrap_or(1);
+                let end = if b.trim().is_empty() { total } else { b.trim().parse().unwrap_or(start) };
+                out.extend(start..=end.max(start));
+            }
+            None => out.extend(part.parse::<usize>().ok()),
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 fn image(parts: &Parts) -> Image {
@@ -518,7 +561,7 @@ fn include(p: &mut Parser, first: &str, body: &[Line], at: &Line, span: Span, al
         let lang = parts.opt("code").filter(|l| !l.is_empty()).map(str::to_lowercase);
         let kind = if lang.is_some() { LiteralKind::Code } else { LiteralKind::Literal };
         let linenos = parts.opt("number-lines").map(|v| v.parse().unwrap_or(1));
-        return block(Block::Literal(Literal { text, kind, lang, linenos, caption: None, span }));
+        return block(Block::Literal(Literal { text, kind, lang, linenos, emphasize: Vec::new(), caption: None, span }));
     }
     let file_idx = u16::try_from(p.files.len()).unwrap_or(u16::MAX);
     p.files.push(id.clone());
@@ -543,9 +586,12 @@ fn literal_include(p: &mut Parser, first: &str, body: &[Line], at: &Line, span: 
         let ext = parts.args.rsplit('.').next().unwrap_or("");
         Some(ext.to_lowercase()).filter(|e| !e.is_empty() && e.len() < 8)
     });
-    let linenos = parts.opt("lineno-start").and_then(|v| v.parse().ok()).or(parts.flag("linenos").then_some(1));
+    let linenos = parts.opt("lineno-start").and_then(|v| v.trim().parse().ok()).or(parts.flag("linenos").then_some(1));
     let caption = parts.opt("caption").map(|c| p.inline(c, at));
-    block(Block::Literal(Literal { text, kind: LiteralKind::Code, lang, linenos, caption, span }))
+    let emphasize = parts.opt("emphasize-lines").map(|e| line_numbers(e, text.lines().count())).unwrap_or_default();
+    let mut out = named(p, &parts, span);
+    out.push(Item::Block(Block::Literal(Literal { text, kind: LiteralKind::Code, lang, linenos, emphasize, caption, span })));
+    out
 }
 
 fn widths(parts: &Parts, cols: usize) -> Vec<usize> {
