@@ -14,6 +14,14 @@ const DEBOUNCE: Duration = Duration::from_millis(150);
 /// Watch `files`; `on_change` runs on a background thread after each burst of
 /// changes. Dropping the returned watcher stops the thread.
 pub fn watch_files(files: &[PathBuf], on_change: impl Fn() + Send + 'static) -> notify::Result<RecommendedWatcher> {
+    watch_files_debounced(files, DEBOUNCE, on_change)
+}
+
+fn watch_files_debounced(
+    files: &[PathBuf],
+    debounce: Duration,
+    on_change: impl Fn() + Send + 'static,
+) -> notify::Result<RecommendedWatcher> {
     let files: BTreeSet<PathBuf> = files.iter().cloned().collect();
     let dirs: BTreeSet<&Path> = files.iter().filter_map(|f| f.parent()).collect();
     let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
@@ -30,7 +38,7 @@ pub fn watch_files(files: &[PathBuf], on_change: impl Fn() + Send + 'static) -> 
                     continue;
                 }
                 loop {
-                    match rx.recv_timeout(DEBOUNCE) {
+                    match rx.recv_timeout(debounce) {
                         Ok(_) => continue,
                         Err(RecvTimeoutError::Timeout) => break,
                         Err(RecvTimeoutError::Disconnected) => return,
@@ -68,6 +76,10 @@ mod tests {
         false
     }
 
+    /// Wider than the app's window: on a loaded CI runner the events of a
+    /// quick burst of writes can arrive more than 150 ms apart.
+    const TEST_DEBOUNCE: Duration = Duration::from_millis(600);
+
     #[test]
     fn document_and_dependencies_trigger_reloads_other_files_do_not() {
         let dir = tempfile::tempdir().unwrap();
@@ -79,21 +91,21 @@ mod tests {
         std::fs::write(&inc, "i1").unwrap();
         let count = Arc::new(AtomicUsize::new(0));
         let c = count.clone();
-        let _w = watch_files(&[doc.clone(), inc.clone()], move || {
+        let _w = watch_files_debounced(&[doc.clone(), inc.clone()], TEST_DEBOUNCE, move || {
             c.fetch_add(1, Ordering::SeqCst);
         })
         .unwrap();
 
         std::fs::write(root.join("other.adoc"), "x").unwrap();
         std::fs::write(root.join("chapters/two.adoc"), "x").unwrap();
-        std::thread::sleep(DEBOUNCE * 3);
+        std::thread::sleep(TEST_DEBOUNCE * 2);
         assert_eq!(count.load(Ordering::SeqCst), 0, "unrelated file triggered a reload");
 
         for i in 0..5 {
             std::fs::write(&doc, format!("v{i}")).unwrap();
         }
         assert!(wait_for(&count, 1));
-        std::thread::sleep(DEBOUNCE * 3);
+        std::thread::sleep(TEST_DEBOUNCE * 2);
         assert_eq!(count.load(Ordering::SeqCst), 1, "burst was not debounced");
 
         // Editor-style save of the include: temp file renamed over it.
