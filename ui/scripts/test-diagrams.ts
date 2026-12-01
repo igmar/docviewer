@@ -10,6 +10,7 @@ import { render as nomnoml } from '../src/diagrams/nomnoml.ts';
 import { render as bytefield } from '../src/diagrams/bytefield.ts';
 import { render as geo } from '../src/diagrams/geo.ts';
 import { parse as parseStl } from '../src/diagrams/stl.ts';
+import { render as excalidraw } from '../src/diagrams/excalidraw.ts';
 import type { RenderedDiagram } from '../src/diagrams/types.ts';
 
 let failures = 0;
@@ -57,6 +58,18 @@ else {
   console.log('FAIL  stl ascii parse');
 }
 await rejects('stl garbage', () => parseStl('not a model'));
+const scene = JSON.stringify({
+  type: 'excalidraw',
+  elements: [
+    { id: 'r', type: 'rectangle', x: 0, y: 0, width: 100, height: 50, seed: 1, backgroundColor: '#a5d8ff', fillStyle: 'hachure', roundness: { type: 3 } },
+    { id: 't', type: 'text', x: 10, y: 10, width: 80, height: 25, text: 'Box <1>', fontSize: 20, fontFamily: 5, seed: 2 },
+    { id: 'a', type: 'arrow', x: 100, y: 25, width: 80, height: 0, points: [[0, 0], [80, 0]], endArrowhead: 'triangle', seed: 3 },
+    { id: 'gone', type: 'rectangle', x: 900, y: 900, width: 10, height: 10, isDeleted: true },
+  ],
+});
+await check('excalidraw', () => excalidraw(scene), ['<path', 'Box &lt;1&gt;', 'width="219"']);
+await rejects('excalidraw not json', () => excalidraw('nope'));
+await rejects('excalidraw empty', () => excalidraw('{"type":"excalidraw","elements":[]}'));
 
 if (failures) {
   console.log(`\n${failures} failure(s)`);

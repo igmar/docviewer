@@ -13,7 +13,7 @@ interface Component {
   version: string;
   license: string;
   repository?: string;
-  ecosystem: 'npm' | 'cargo';
+  ecosystem: 'npm' | 'cargo' | 'vendored';
   /** Indexes into `texts`. */
   texts: number[];
 }
@@ -105,6 +105,20 @@ for (const id of seen) {
     repository: p.repository ?? undefined,
     ecosystem: 'cargo',
     texts: licenseTexts(dirname(p.manifest_path)),
+  });
+}
+
+// Vendored code (ui/vendor/<name>/VENDOR.json + LICENSE).
+for (const name of readdirSync(join(ui, 'vendor'))) {
+  const dir = join(ui, 'vendor', name);
+  const meta = JSON.parse(readFileSync(join(dir, 'VENDOR.json'), 'utf8'));
+  components.push({
+    name: meta.name,
+    version: meta.version,
+    license: meta.license,
+    repository: meta.repository,
+    ecosystem: 'vendored',
+    texts: licenseTexts(dir),
   });
 }
 

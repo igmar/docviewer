@@ -8,7 +8,7 @@ use crate::tables::parse_csv;
 
 /// Diagram directives handed to the shared diagram pipeline.
 const DIAGRAMS: &[&str] = &[
-    "wavedrom", "mermaid", "graphviz", "bytefield", "vega", "vegalite", "vega-lite", "svgbob", "pikchr", "nomnoml", "ditaa",
+    "wavedrom", "mermaid", "graphviz", "bytefield", "vega", "vegalite", "vega-lite", "svgbob", "pikchr", "nomnoml", "ditaa", "drawio",
     "plantuml", "uml", "d2", "kroki", "structurizr", "tikz", "blockdiag", "seqdiag", "nwdiag", "actdiag", "packetdiag",
     "rackdiag", "erd", "gnuplot", "lilypond", "umlet", "bpmn", "excalidraw", "dbml", "symbolator", "smcat", "wireviz",
     "a2s", "meme", "msc", "syntrax",

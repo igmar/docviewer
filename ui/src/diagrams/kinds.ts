@@ -4,13 +4,13 @@
 /** Rendered offline, bundled. */
 export const RENDERED = [
   'wavedrom', 'mermaid', 'graphviz', 'svgbob', 'ditaa', 'pikchr', 'vega', 'vegalite', 'bytefield', 'nomnoml',
-  'geojson', 'topojson', 'stl',
+  'geojson', 'topojson', 'stl', 'drawio', 'excalidraw',
 ] as const;
 
 /** Need an external tool or service (Tier C): shown as source until enabled. */
 export const NOT_ENABLED = [
   'plantuml', 'd2', 'structurizr', 'tikz', 'blockdiag', 'seqdiag', 'nwdiag', 'actdiag', 'packetdiag', 'rackdiag',
-  'erd', 'gnuplot', 'lilypond', 'umlet', 'bpmn', 'excalidraw', 'dbml', 'symbolator', 'smcat', 'wireviz', 'a2s',
+  'erd', 'gnuplot', 'lilypond', 'umlet', 'bpmn', 'dbml', 'symbolator', 'smcat', 'wireviz', 'a2s',
   'kroki', 'meme', 'msc', 'syntrax',
 ] as const;
 
@@ -19,6 +19,7 @@ export const ALIASES: Record<string, string> = {
   dot: 'graphviz',
   'vega-lite': 'vegalite',
   uml: 'plantuml',
+  dio: 'drawio',
 };
 
 /** Every name a document may use for a diagram block. */

@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 /// being shown as code. Keep in sync with `ui/src/diagrams/kinds.ts`.
 pub const DIAGRAM_KINDS: &[&str] = &[
     "wavedrom", "mermaid", "graphviz", "dot", "svgbob", "ditaa", "pikchr", "vega", "vegalite", "vega-lite", "bytefield",
-    "nomnoml", "geojson", "topojson", "stl", "plantuml", "uml", "d2", "structurizr", "tikz", "blockdiag", "seqdiag",
+    "nomnoml", "geojson", "topojson", "stl", "drawio", "dio", "plantuml", "uml", "d2", "structurizr", "tikz", "blockdiag", "seqdiag",
     "nwdiag", "actdiag", "packetdiag", "rackdiag", "erd", "gnuplot", "lilypond", "umlet", "bpmn", "excalidraw", "dbml",
     "symbolator", "smcat", "wireviz", "a2s", "kroki", "meme", "msc", "syntrax",
 ];
@@ -26,6 +26,7 @@ fn canonical_kind(kind: &str) -> &str {
         "dot" => "graphviz",
         "vega-lite" => "vegalite",
         "uml" => "plantuml",
+        "dio" => "drawio",
         k => k,
     }
 }
@@ -622,7 +623,8 @@ mod tests {
 
     #[test]
     fn map_and_model_fences_are_diagrams() {
-        for k in ["geojson", "topojson", "stl"] {
+        assert!(render("```dio\n<mxfile/>\n```\n").contains("data-kind=\"drawio\""));
+        for k in ["geojson", "topojson", "stl", "drawio", "excalidraw"] {
             assert!(render(&format!("```{k}\n{{}}\n```\n")).contains(&format!("data-kind=\"{k}\"")), "{k}");
         }
     }

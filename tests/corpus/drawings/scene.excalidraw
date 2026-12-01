@@ -1,0 +1,345 @@
+{
+ "type": "excalidraw",
+ "version": 2,
+ "source": "docview-test",
+ "elements": [
+  {
+   "id": "r1",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "#a5d8ff",
+   "fillStyle": "hachure",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 11,
+   "roundness": {
+    "type": 3
+   },
+   "isDeleted": false,
+   "type": "rectangle",
+   "x": 0,
+   "y": 0,
+   "width": 180,
+   "height": 80
+  },
+  {
+   "id": "t1",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 12,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "text",
+   "x": 20,
+   "y": 27,
+   "width": 140,
+   "height": 25,
+   "text": "Browser",
+   "fontSize": 20,
+   "fontFamily": 5,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "lineHeight": 1.25
+  },
+  {
+   "id": "e1",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "#b2f2bb",
+   "fillStyle": "cross-hatch",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 13,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "ellipse",
+   "x": 320,
+   "y": -10,
+   "width": 160,
+   "height": 100
+  },
+  {
+   "id": "t2",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 14,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "text",
+   "x": 350,
+   "y": 27,
+   "width": 100,
+   "height": 25,
+   "text": "Server",
+   "fontSize": 20,
+   "fontFamily": 5,
+   "textAlign": "center",
+   "lineHeight": 1.25
+  },
+  {
+   "id": "a1",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 15,
+   "roundness": {
+    "type": 2
+   },
+   "isDeleted": false,
+   "type": "arrow",
+   "x": 185,
+   "y": 40,
+   "width": 130,
+   "height": 0,
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     130,
+     0
+    ]
+   ],
+   "endArrowhead": "arrow",
+   "startArrowhead": null
+  },
+  {
+   "id": "d1",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "#ffec99",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 16,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "diamond",
+   "x": 120,
+   "y": 150,
+   "width": 140,
+   "height": 90
+  },
+  {
+   "id": "t3",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 17,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "text",
+   "x": 150,
+   "y": 182,
+   "width": 80,
+   "height": 25,
+   "text": "Cache?",
+   "fontSize": 18,
+   "fontFamily": 6,
+   "textAlign": "center",
+   "lineHeight": 1.25
+  },
+  {
+   "id": "a2",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "dashed",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 18,
+   "roundness": {
+    "type": 2
+   },
+   "isDeleted": false,
+   "type": "arrow",
+   "x": 400,
+   "y": 95,
+   "width": 140,
+   "height": 95,
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     -40,
+     60
+    ],
+    [
+     -140,
+     95
+    ]
+   ],
+   "endArrowhead": "triangle"
+  },
+  {
+   "id": "l1",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "#ffc9c9",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 19,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "line",
+   "x": 330,
+   "y": 200,
+   "width": 120,
+   "height": 60,
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     120,
+     20
+    ],
+    [
+     60,
+     60
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "f1",
+   "angle": 0,
+   "strokeColor": "#e03131",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 20,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "freedraw",
+   "x": 20,
+   "y": 270,
+   "width": 150,
+   "height": 30,
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     20,
+     -10
+    ],
+    [
+     40,
+     5
+    ],
+    [
+     60,
+     -8
+    ],
+    [
+     80,
+     10
+    ],
+    [
+     100,
+     -5
+    ],
+    [
+     120,
+     8
+    ],
+    [
+     150,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "r2",
+   "angle": 0.3,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "dotted",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 21,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "rectangle",
+   "x": 500,
+   "y": 150,
+   "width": 120,
+   "height": 60
+  },
+  {
+   "id": "t4",
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "seed": 22,
+   "roundness": null,
+   "isDeleted": false,
+   "type": "text",
+   "x": 0,
+   "y": 320,
+   "width": 300,
+   "height": 50,
+   "text": "Hand-drawn scene\n(two lines of text)",
+   "fontSize": 16,
+   "fontFamily": 1,
+   "textAlign": "left",
+   "lineHeight": 1.25
+  }
+ ],
+ "appState": {
+  "viewBackgroundColor": "#ffffff"
+ },
+ "files": {}
+}

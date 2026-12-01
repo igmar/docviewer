@@ -27,10 +27,23 @@ const loaders: Record<string, () => Promise<Renderer>> = {
   pikchr: () => import('./rust.ts').then((m) => (s) => m.render('pikchr', s)),
   geojson: () => import('./geo.ts').then((m) => (s) => m.render(s, false)),
   topojson: () => import('./geo.ts').then((m) => (s) => m.render(s, true)),
+  drawio: () => import('./drawio.ts').then((m) => (s) => m.render(s)),
+  excalidraw: () => import('./excalidraw.ts').then((m) => (s) => m.render(s)),
   stl: () => import('./stl.ts').then((m) => (s) => ({ element: m.viewer(m.parse(s), 'STL model') })),
 };
 
 const loaded = new Map<string, Promise<Renderer>>();
+
+/** Kinds with an enabled local tool (Edit → External Renderers…), rendered in Rust. */
+let external = new Set<string>();
+export function setExternalKinds(kinds: string[]) {
+  external = new Set(kinds);
+}
+
+async function renderExternal(kind: string, source: string): Promise<RenderedDiagram> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return { svg: await invoke<string>('render_external', { kind, source }) };
+}
 
 function renderer(kind: string): Promise<Renderer> | undefined {
   const load = loaders[kind];
@@ -61,18 +74,23 @@ export async function renderDiagrams(root: HTMLElement, baseUrl: string): Promis
   for (const [index, el] of nodes.entries()) {
     const kind = canonical(el.dataset.kind!);
     const source = el.textContent ?? '';
-    if ((NOT_ENABLED as readonly string[]).includes(kind)) {
+    const viaTool = external.has(kind);
+    if (!viaTool && (NOT_ENABLED as readonly string[]).includes(kind)) {
       notEnabled++;
-      el.replaceChildren(sourceBox(`${kind}: renderer not enabled (needs an external tool)`, source));
+      el.replaceChildren(sourceBox(`${kind}: needs an external program — enable one under Edit → External Renderers…`, source));
       el.classList.add('vw-not-enabled');
       continue;
     }
     try {
-      const render = await renderer(kind);
-      if (!render) throw new Error(`no renderer for "${kind}"`);
-      const out = await render(source, { index, baseUrl });
+      let out: RenderedDiagram;
+      if (viaTool) out = await renderExternal(kind, source);
+      else {
+        const render = await renderer(kind);
+        if (!render) throw new Error(`no renderer for "${kind}"`);
+        out = await render(source, { index, baseUrl });
+      }
       el.replaceChildren(out.element ?? svgImage(out.svg ?? '', kind));
-      if (APPROXIMATE[kind]) el.title = APPROXIMATE[kind];
+      if (APPROXIMATE[kind] && !viaTool) el.title = APPROXIMATE[kind];
       el.classList.add('vw-rendered', out.dark ? 'vw-dark' : 'vw-light');
     } catch (err) {
       failed++;

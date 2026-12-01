@@ -39,6 +39,12 @@ export async function loadImages(doc: HTMLElement, baseUrl: string): Promise<Ima
       loading.push(stlModel(img, url));
       continue;
     }
+    // draw.io and Excalidraw source files (exported .drawio.svg / .png load as images).
+    const drawing = /\.(drawio|dio|drawio\.xml|excalidraw|excalidraw\.json)([?#].*)?$/i.exec(src)?.[1].toLowerCase();
+    if (drawing) {
+      loading.push(drawingFile(img, url, drawing.startsWith('excalidraw') ? 'excalidraw' : 'drawio'));
+      continue;
+    }
     img.src = url;
     loading.push(settled(img));
   }
@@ -133,6 +139,40 @@ function settled(img: HTMLImageElement): Promise<boolean> {
     img.addEventListener('load', () => resolve(done(true)), { once: true });
     img.addEventListener('error', () => resolve(done(false)), { once: true });
   });
+}
+
+/** An image reference to a .drawio or .excalidraw file: rendered in place. */
+async function drawingFile(img: HTMLImageElement, url: string, kind: 'drawio' | 'excalidraw'): Promise<boolean> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const source = await res.text();
+    const out = kind === 'drawio' ? await (await import('../diagrams/drawio.ts')).render(source) : (await import('../diagrams/excalidraw.ts')).render(source);
+    const box = document.createElement('span');
+    box.className = `vw-diagram vw-rendered vw-light vw-drawing`;
+    box.dataset.kind = kind;
+    if (out.element) box.append(out.element);
+    else {
+      const { withIntrinsicSize } = await import('../diagrams/registry.ts');
+      const sized = withIntrinsicSize(out.svg ?? '');
+      const pic = document.createElement('img');
+      pic.alt = img.alt || `${kind} drawing`;
+      pic.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized.svg)}`;
+      const scale = img.getAttribute('width') && sized.width ? Number.parseFloat(img.getAttribute('width')!) / sized.width : 1;
+      if (sized.width && sized.height) {
+        pic.width = Math.round(sized.width * (scale || 1));
+        pic.height = Math.round(sized.height * (scale || 1));
+      }
+      box.append(pic);
+    }
+    img.replaceWith(box);
+    return true;
+  } catch (e) {
+    img.removeAttribute('src');
+    img.classList.add('vw-broken-image');
+    img.title = `${kind} file ${decodeURIComponent(new URL(url).pathname)}: ${(e as Error).message}`;
+    return false;
+  }
 }
 
 /** An image reference to an STL model becomes the interactive 3D view. */

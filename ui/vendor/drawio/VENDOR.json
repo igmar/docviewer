@@ -1,0 +1,18 @@
+{
+  "name": "draw.io viewer (viewer-static.min.js, stencils.min.js)",
+  "version": "32.7.10",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/jgraph/drawio",
+  "files": {
+    "viewer-static.min.js": {
+      "source": "https://raw.githubusercontent.com/jgraph/drawio/v32.7.10/src/main/webapp/js/viewer-static.min.js",
+      "git_blob_sha1": "aedd35b54fb5ae0a769a6b9c96148bbe27a42439",
+      "sha256": "b17e28a0ba1c598698123eadd2cfeecfd961c1f2678a6ade6f5ddff5f055d5f9"
+    },
+    "stencils.min.js": {
+      "source": "https://raw.githubusercontent.com/jgraph/drawio/v32.7.10/src/main/webapp/js/stencils.min.js",
+      "git_blob_sha1": "da3326fc374a13b0012458380fca0d48df6a5a95",
+      "sha256": "c9beaba2221993dcb398802078b7d44222edaa2cfa09b9b1541aa2c846ee948c"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { renderDiagrams } from './diagrams/registry.ts';
+import { renderDiagrams, setExternalKinds } from './diagrams/registry.ts';
 import { render, type Rendered } from './render/index.ts';
 import { View } from './app/view.ts';
 import { Outline } from './app/outline.ts';
@@ -9,6 +9,7 @@ import { routeLinks, scrollToFragment } from './app/links.ts';
 import { loadImages, mediaReady } from './app/images.ts';
 import { Find } from './app/find.ts';
 import { About } from './app/about.ts';
+import { ToolsDialog } from './app/tools.ts';
 import { applyExtras } from './app/extras.ts';
 import { annotateLinksForPrint, exportPdf, printDocument } from './app/print.ts';
 import { highlightBlocks } from './highlight.ts';
@@ -32,6 +33,12 @@ const view = new View(docEl, (v) => inTauri && void invoke('save_view', { view: 
 const outline = new Outline(document.getElementById('vw-outline')!, scroller, docEl);
 const findBar = document.getElementById('vw-find')!;
 const about = new About();
+// After saving, re-render with the new set (Rust reloads nothing itself, so
+// the kinds are in place before the document arrives again).
+const toolsDialog = new ToolsDialog((kinds) => {
+  setExternalKinds(kinds);
+  if (inTauri) void invoke('reload');
+});
 const find = new Find(findBar, findBar.querySelector('input')!, findBar.querySelector('.vw-find-count')!, docEl);
 let smoke = false;
 let smokeFind: string | null = null;
@@ -236,6 +243,7 @@ async function report(doc: LoadedDocument, r: Record<string, any> | null) {
       diagrams: r?.diagrams.count ?? 0,
       diagrams_failed: r?.diagrams.failed ?? 0,
       diagram_errors: r?.diagrams.errors ?? [],
+      diagrams_not_enabled: r?.diagrams.notEnabled ?? 0,
       images: r?.images.count ?? 0,
       images_failed: r?.images.failed ?? 0,
       math: r?.math.count ?? 0,
@@ -271,6 +279,8 @@ function handleAction(action: string) {
       return find.step(-1);
     case 'about':
       return void about.open();
+    case 'tools':
+      return void toolsDialog.open().catch((e) => notify(`External renderers: ${e}`, true));
     case 'print':
       return void printDocument(docEl).catch((e) => notify(`Print failed: ${e}`, true));
     case 'export-pdf':
@@ -327,6 +337,7 @@ async function start() {
   smoke = init.smoke;
   smokeFind = init.smoke_find;
   smokePdf = init.smoke_pdf;
+  setExternalKinds(init.external ?? []);
   view.apply(init.view);
   if (!docEl.hasChildNodes()) docEl.innerHTML = empty;
 }
@@ -346,6 +357,14 @@ async function startPreview() {
   mockIPC((cmd, args) => {
     calls.push({ cmd, args });
     if (cmd === 'open_link') return { status: 'external' };
+    if (cmd === 'external_tools') {
+      return [
+        { kind: 'plantuml', label: 'PlantUML', enabled: true, command: '', default_command: 'plantuml -tsvg -pipe -charset UTF-8', found: '/usr/bin/plantuml' },
+        { kind: 'd2', label: 'D2', enabled: false, command: '', default_command: 'd2 - -', found: null },
+        { kind: 'tikz', label: 'TikZ (a wrapper that turns TikZ into SVG)', enabled: false, command: '', default_command: '', found: null },
+      ];
+    }
+    if (cmd === 'save_external_tools') return ['plantuml'];
   });
   (window as any).__vw = { view, calls, show, find, handleAction };
   const q = new URLSearchParams(location.search);

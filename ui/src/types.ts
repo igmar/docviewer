@@ -44,6 +44,8 @@ export interface UiInit {
   smoke: boolean;
   smoke_find: string | null;
   smoke_pdf: string | null;
+  /** Diagram kinds with an enabled local renderer. */
+  external: string[];
 }
 
 export type LinkOutcome =

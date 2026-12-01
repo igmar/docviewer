@@ -468,6 +468,26 @@ Estimate: about 8–9 weeks for one engineer to finish v1. M3a/M3b only depend o
 | pybtex's exact formatting (ours is close, not identical). sphinx-design's responsive column counts (the widest is used; one column below 640 px).
 |===
 
+== 6k. v2-M5 results: draw.io, Excalidraw, local renderers (2026-12-01)
+
+[cols="1,3",options="header"]
+|===
+| Item | Result
+
+| draw.io
+| jgraph's official viewer (`viewer-static.min.js`) and its stencil bundle (`stencils.min.js`), v32.7.10, Apache-2.0, vendored in `ui/vendor/drawio` with their GitHub blob hashes and SHA-256 recorded in `VENDOR.json` (9.2 MB, loaded only for documents with draw.io content). Without the stencil bundle the viewer fetched icon libraries (AWS, Azure, …) from viewer.diagrams.net; with it nothing leaves the machine, and it runs under the app's CSP (no `eval`). `.drawio` / `.dio` / `.drawio.xml` files referenced as images (Markdown, AsciiDoc, RST), and inline XML in ```` ```drawio ```` / `[drawio]` / `.. drawio::`, compressed or not, `<mxfile>` or a bare `<mxGraphModel>`. Each page becomes an SVG image; multi-page files get a page selector, and print shows every page with its name.
+| Excalidraw
+| Own renderer on roughjs (MIT), the library Excalidraw uses, with each element's seed, so strokes match the editor: rectangles (proportional and adaptive rounding), diamonds, ellipses, lines (closed ones filled), arrows (curved, elbow, arrowheads), free drawing (smoothed, without pressure), text, embedded images, frames, rotation, opacity, fill styles and dash styles. `.excalidraw` files as images and ```` ```excalidraw ```` blocks. Excalidraw's own fonts are not bundled: an SVG shown as an image can only use system fonts, so hand-writing falls back to similar fonts, else sans-serif.
+| Local renderers
+| Edit → External Renderers…: per kind a checkbox and an optional command (default shown), and whether the program is on PATH. Defaults for PlantUML, D2, ditaa (exact, replacing the svgbob approximation), gnuplot, blockdiag/seqdiag/actdiag/nwdiag/packetdiag/rackdiag, erd, state-machine-cat, dbml-renderer and mscgen; the other Tier C kinds take a user command. All off by default. Each diagram runs without a shell, in a fresh empty folder, with a minimal environment (PATH, HOME, locale, JAVA_HOME) and `PLANTUML_SECURITY_PROFILE=SANDBOX`, killed after 30 s, output capped at 32 MiB and required to be SVG (shown as an image). `{in}` / `{out}` placeholders for tools that only work on files.
+| Fixed on the way
+| A dotted alias (`draw.io`) broke every AsciiDoc document (asciidoctor rejects it as a block name); caught by the smoke tests and removed. A settings lock held across `ui_ready` deadlocked the app at start; split into separate statements.
+| Verified
+| `tests/corpus/drawings/` (two-page and compressed draw.io files, inline XML, an Excalidraw scene and inline block) renders in WebKitGTK with no network requests and exports to PDF with every page. External renderers: unit tests with stand-in programs (stdin/stdout and file modes, clean environment, timeouts, errors, disabled by default); the smoke mode can enable tools for one run (`DOCVIEW_SMOKE_TOOLS`) and reports `diagrams_not_enabled`; CI installs PlantUML and gnuplot and checks both off (shown as source) and on (rendered).
+| Not covered by automated tests
+| D2, ditaa, blockdiag and the other tools (not installed here or on CI; their default commands follow each tool's documentation). draw.io shapes whose images are URLs (rare) stay blank.
+|===
+
 == 7. Testing
 
 * *core crate*: unit tests for detection, sandbox escapes (`../`, symlinks, UNC/drive paths on Windows) and the include resolver. Golden HTML snapshots (`insta`) for Markdown.
@@ -556,7 +576,7 @@ Tabs or multi-window, side-by-side source view, Sphinx-project mode (`toctree` n
 .v2
 . *Decided 2026-11-27:* yes, File → Export PDF… is part of v2-M1 (as well as the print dialog's "Print to File").
 . *Maps* (`geojson` / `topojson`): offline shapes only, or an opt-in online base map (OpenStreetMap tiles; sends map requests to a third party)?
-. *Tier C:* local tools, a self-hosted Kroki URL, or both?
+. *Decided 2026-12-01:* Tier C uses local tools only (no Kroki).
 . *MyST Markdown* (Sphinx-flavoured Markdown: ```` ```{note} ```` directives, `{role}` syntax): in v2 or later?
 . *Bibtex citations*: done for AsciiDoc (v2-M3) and Sphinx (v2-M4).
 

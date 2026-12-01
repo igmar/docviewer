@@ -7,7 +7,7 @@ interface Component {
   version: string;
   license: string;
   repository?: string;
-  ecosystem: 'npm' | 'cargo';
+  ecosystem: 'npm' | 'cargo' | 'vendored';
   texts: number[];
 }
 

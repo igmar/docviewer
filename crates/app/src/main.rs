@@ -7,6 +7,7 @@ mod print;
 mod protocol;
 mod settings;
 mod sphinx;
+mod tools;
 mod watch;
 
 use docview_core::{Format, sandbox};
@@ -174,6 +175,8 @@ struct UiInit {
     smoke_find: Option<String>,
     /// Smoke mode: also export a PDF to this path and report it.
     smoke_pdf: Option<String>,
+    /// Diagram kinds with an enabled local renderer.
+    external: Vec<String>,
 }
 
 #[tauri::command]
@@ -186,11 +189,16 @@ fn ui_ready(app: AppHandle) -> UiInit {
             let _ = open_document(&app, &p, None, false);
         });
     }
+    // Separate statements: a lock taken inside the struct literal would still
+    // be held when tool_settings() locks the settings again.
+    let external = tools::enabled_kinds(&tool_settings(&app));
+    let view = state.settings.lock().unwrap().view.clone();
     UiInit {
-        view: state.settings.lock().unwrap().view.clone(),
+        view,
         smoke: state.smoke,
         smoke_find: state.smoke.then(|| std::env::var("DOCVIEW_SMOKE_FIND").ok()).flatten(),
         smoke_pdf: state.smoke.then(|| std::env::var("DOCVIEW_SMOKE_PDF").ok()).flatten(),
+        external,
     }
 }
 
@@ -207,6 +215,57 @@ fn show_open_dialog(app: AppHandle) {
 #[tauri::command]
 fn reload(app: AppHandle) {
     reload_current(&app);
+}
+
+/// The tool settings in effect. Smoke mode can enable tools for one run
+/// (`DOCVIEW_SMOKE_TOOLS=plantuml,gnuplot`) without saving anything.
+fn tool_settings(app: &AppHandle) -> tools::ToolSettings {
+    let state = app.state::<AppState>();
+    let mut t = state.settings.lock().unwrap().tools.clone();
+    if state.smoke {
+        for kind in std::env::var("DOCVIEW_SMOKE_TOOLS").unwrap_or_default().split(',').map(str::trim).filter(|k| !k.is_empty()) {
+            t.entry(kind.to_string()).or_default().enabled = true;
+        }
+    }
+    t
+}
+
+/// Settings dialog: every kind with its command and whether it was found.
+#[tauri::command]
+fn external_tools(app: AppHandle) -> Vec<tools::ToolInfo> {
+    tools::infos(&tool_settings(&app))
+}
+
+#[derive(Deserialize)]
+struct ToolUpdate {
+    kind: String,
+    enabled: bool,
+    command: String,
+}
+
+/// Save the dialog's changes; the page then reloads the document.
+#[tauri::command]
+fn save_external_tools(app: AppHandle, tools: Vec<ToolUpdate>) -> Result<Vec<String>, String> {
+    let state = app.state::<AppState>();
+    {
+        let mut settings = state.settings.lock().unwrap();
+        for u in tools {
+            if tools::def(&u.kind).is_none() {
+                continue;
+            }
+            tools::split_command(&u.command).map_err(|e| format!("{}: {e}", u.kind))?;
+            settings.tools.insert(u.kind, tools::ToolSetting { enabled: u.enabled, command: u.command.trim().to_string() });
+        }
+    }
+    state.save_settings();
+    Ok(tools::enabled_kinds(&tool_settings(&app)))
+}
+
+/// A diagram through an enabled local tool (crate::tools); returns SVG.
+#[tauri::command]
+async fn render_external(app: AppHandle, kind: String, source: String) -> Result<String, String> {
+    let settings = tool_settings(&app);
+    tauri::async_runtime::spawn_blocking(move || tools::render(&settings, &kind, &source)).await.map_err(|e| e.to_string())?
 }
 
 /// Diagrams rendered in Rust (svgbob, ditaa approximation, pikchr).
@@ -317,6 +376,9 @@ struct SmokeReport {
     diagrams_failed: u32,
     #[serde(default)]
     diagram_errors: Vec<String>,
+    /// Diagrams shown as source because their external renderer is off.
+    #[serde(default)]
+    diagrams_not_enabled: u32,
     images: u32,
     images_failed: u32,
     #[serde(default)]
@@ -417,6 +479,9 @@ fn main() {
             save_view,
             watch_dependencies,
             find_bibtex,
+            external_tools,
+            save_external_tools,
+            render_external,
             render_diagram,
             print::print_document,
             print::export_pdf,

@@ -41,7 +41,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb desktop-file-utils libglib2.0-bin libfuse2t64 poppler-utils
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb desktop-file-utils libglib2.0-bin libfuse2t64 poppler-utils plantuml gnuplot-nox
 
       - uses: actions/setup-node@v7
         with:
@@ -90,9 +90,14 @@ jobs:
           # bus, WebKitGTK waits ~30 s for a D-Bus timeout on every launch.
           run() { if [ "$RUNNER_OS" = Linux ]; then dbus-run-session -- xvfb-run -a $to "$@"; else $to "$@"; fi; }
           bin=target/release/docview; [ "$RUNNER_OS" = Windows ] && bin=target/release/docview.exe
-          for f in tests/corpus/wavedrom.adoc tests/corpus/asciidoc/main.adoc tests/corpus/asciidoc/extensions.adoc tests/corpus/antora/docs/modules/ROOT/pages/index.adoc tests/corpus/basic.rst tests/corpus/rst/features.rst tests/corpus/sphinx/extensions.rst tests/corpus/gfm.md tests/corpus/github.md tests/corpus/dialects.md tests/corpus/diagrams/diagrams.md tests/corpus/diagrams/diagrams.rst tests/corpus/diagrams/diagrams.adoc; do
+          for f in tests/corpus/wavedrom.adoc tests/corpus/asciidoc/main.adoc tests/corpus/asciidoc/extensions.adoc tests/corpus/antora/docs/modules/ROOT/pages/index.adoc tests/corpus/basic.rst tests/corpus/rst/features.rst tests/corpus/sphinx/extensions.rst tests/corpus/gfm.md tests/corpus/github.md tests/corpus/dialects.md tests/corpus/drawings/drawings.md tests/corpus/diagrams/diagrams.md tests/corpus/diagrams/diagrams.rst tests/corpus/diagrams/diagrams.adoc; do
             DOCVIEW_SMOKE=1 run "$bin" "$f"
           done
+          # External renderers: off by default (shown as source), and the
+          # installed PlantUML and gnuplot render once enabled for the run.
+          DOCVIEW_SMOKE=1 run "$bin" tests/corpus/drawings/tools.md | grep '^{' | tail -1 > off.json
+          DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_TOOLS=plantuml,gnuplot run "$bin" tests/corpus/drawings/tools.md | grep '^{' | tail -1 > on.json
+          python3 -c "import json; a, b = (json.load(open(f)) for f in ('off.json', 'on.json')); assert a['diagrams_not_enabled'] == 2, a; assert b['diagrams_not_enabled'] == 0 and b['diagrams_failed'] == 0, b"
           # Find-in-page inside the real webview (WebKitGTK paints with <mark>).
           # (the session bus also logs to stdout: keep only the JSON report line)
           DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_FIND=clk run "$bin" tests/corpus/asciidoc/main.adoc | grep '^{' | tail -1 > find.json
@@ -116,6 +121,7 @@ jobs:
           check tests/corpus/asciidoc/main.adoc 'AsciiDoc feature sample'
           check tests/corpus/asciidoc/extensions.adoc 'Plain text in the third tab'  # every tab, plus the bibliography
           check tests/corpus/rst/features.rst 'RST feature sample'
+          check tests/corpus/drawings/drawings.md 'Process step'  # draw.io text (official viewer, local stencils)
           check tests/corpus/sphinx/extensions.rst 'Knu84'  # citations resolved through conf.py
           check tests/corpus/diagrams/diagrams.adoc 'Diagram sample'
 

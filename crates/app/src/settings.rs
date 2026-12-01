@@ -38,6 +38,8 @@ impl ViewSettings {
 pub struct Settings {
     pub recent: Vec<PathBuf>,
     pub view: ViewSettings,
+    /// Opt-in local renderers (crate::tools); all off by default.
+    pub tools: crate::tools::ToolSettings,
 }
 
 impl Settings {

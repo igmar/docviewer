@@ -399,3 +399,35 @@ a.vw-cite-missing { color: var(--err-fg); background: var(--err-bg); border-radi
 .vw-bibliography p { margin: 0.4em 0; padding-left: 2.6em; text-indent: -2.6em; }
 .vw-bibliography.vw-bib-author-date p { padding-left: 1.6em; text-indent: -1.6em; }
 .vw-bib-num { display: inline-block; min-width: 2.2em; text-indent: 0; }
+
+/* draw.io: page selector for multi-page files */
+.vw-drawio-bar { font-size: 0.85em; color: #555; margin-bottom: 6px; }
+.vw-drawio-bar select { font: inherit; margin: 0 0.3em; }
+.vw-drawio-page:not(.vw-active) { display: none; }
+span.vw-drawing { display: inline-block; max-width: 100%; }
+span.vw-drawing img { display: block; max-width: 100%; height: auto; }
+
+/* Edit → External Renderers… */
+#vw-tools {
+  width: min(860px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg); color: var(--fg); display: none; flex-direction: column; font-size: 14px;
+}
+#vw-tools[open] { display: flex; }
+#vw-tools::backdrop { background: rgb(0 0 0 / 0.35); }
+#vw-tools header { padding: 16px 20px 8px; }
+#vw-tools header h2 { margin: 0 0 6px; }
+#vw-tools header p { margin: 0; color: var(--muted); line-height: 1.45; }
+.vw-tools-scroll { overflow: auto; flex: 1; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px 20px; }
+#vw-tools table { width: 100%; border-collapse: collapse; }
+#vw-tools td { padding: 4px 6px; border: none; vertical-align: middle; }
+#vw-tools td:first-child { white-space: nowrap; }
+#vw-tools td:nth-child(2) { width: 100%; }
+#vw-tools input[type='text'] {
+  width: 100%; box-sizing: border-box; font: 13px monospace; padding: 4px 6px;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 4px;
+}
+.vw-tools-found { color: var(--tip); }
+.vw-tools-missing { color: var(--muted); white-space: nowrap; }
+.vw-tools-message { color: var(--err-fg); margin: 6px 20px 0; min-height: 1em; }
+#vw-tools footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 20px 14px; }
+#vw-tools footer button { font: inherit; padding: 5px 14px; }

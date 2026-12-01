@@ -39,6 +39,8 @@ pub fn build(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<(Menu<tauri::
         .item(&MenuItemBuilder::with_id("view:find", "Find…").accelerator("CmdOrCtrl+F").build(app)?)
         .item(&MenuItemBuilder::with_id("view:find-next", "Find Next").accelerator("F3").build(app)?)
         .item(&MenuItemBuilder::with_id("view:find-prev", "Find Previous").accelerator("Shift+F3").build(app)?)
+        .separator()
+        .item(&MenuItemBuilder::with_id("view:tools", "External Renderers…").build(app)?)
         .build()?;
 
     let theme = SubmenuBuilder::new(app, "Theme")
