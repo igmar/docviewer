@@ -48,7 +48,7 @@
     "category": "Productivity",
     "shortDescription": "Read-only viewer for AsciiDoc, reStructuredText and Markdown",
     "longDescription": "Renders AsciiDoc, reStructuredText and Markdown documents with diagrams (WaveDrom, Mermaid, Graphviz and more), math and syntax highlighting, fully offline. Reloads when files change.",
-    "license": "MIT OR Apache-2.0",
+    "license": "MIT",
     "fileAssociations": [
       {
         "ext": [

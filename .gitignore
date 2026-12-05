@@ -3,3 +3,7 @@
 /ui/dist
 /crates/app/gen
 /ui/src/generated
+
+# RPM sources (packaging/rpm/make-sources.sh)
+/packaging/rpm/*.tar.gz
+/packaging/rpm/*.tar.xz

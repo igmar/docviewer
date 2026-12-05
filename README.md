@@ -53,6 +53,22 @@ sudo dnf install ./docview-0.1.0-1.x86_64.rpm       # Fedora
 sudo apt install ./docview_0.1.0_amd64.deb          # Debian/Ubuntu
 ```
 
+### Fedora RPM from source (Fedora 44 and later)
+
+[`packaging/rpm/docview.spec`](packaging/rpm/docview.spec) builds a native RPM
+(with debuginfo) from source, offline, as mock and Copr expect. The sources
+come from a script that needs the network once:
+
+```bash
+packaging/rpm/make-sources.sh        # docview-VERSION.tar.gz + -vendor.tar.xz (crates, node_modules)
+rpmbuild -ba packaging/rpm/docview.spec --define "_sourcedir $PWD/packaging/rpm"
+```
+
+x86_64 only (the vendored frontend toolchain has native binaries). After a
+dependency update, regenerate the licence tag and bundled provides with
+`packaging/rpm/bundled.py` (the spec's header says how; `%check` fails when they
+are stale).
+
 ## Prerequisites
 
 Rust (stable) and Node 24. On Linux, the WebKitGTK development packages:
@@ -101,3 +117,8 @@ DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF=out.pdf ...  # ... and export a PDF
 python3 -I tests/stress/generate.py DIR 5       # 5 MB stress documents in all three formats
 npm --prefix ui run licenses                    # regenerate the third-party licence list
 ```
+
+## Licence
+
+MIT; see [LICENSE](LICENSE). Bundled third-party components and their licences are
+listed under Help → About (and in `THIRD-PARTY-LICENSES.txt` in the RPM).
