@@ -64,7 +64,10 @@ packaging/rpm/make-sources.sh        # docview-VERSION.tar.gz + -vendor.tar.xz (
 rpmbuild -ba packaging/rpm/docview.spec --define "_sourcedir $PWD/packaging/rpm"
 ```
 
-x86_64 only (the vendored frontend toolchain has native binaries). After a
+CI builds it too, in a Fedora 44 container, then installs it with dnf and
+smoke-tests the installed app (artifact `docview-fedora-44-rpm`, with the
+debuginfo and source RPMs). x86_64 only (the vendored frontend toolchain has
+native binaries). After a
 dependency update, regenerate the licence tag and bundled provides with
 `packaging/rpm/bundled.py` (the spec's header says how; `%check` fails when they
 are stale).

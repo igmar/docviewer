@@ -176,3 +176,66 @@ jobs:
           rm -rf target/release/bundle target/preview
           df -h / || true
           du -sh target ~/.cargo/registry 2>/dev/null || true
+
+  # The native Fedora RPM from packaging/rpm/docview.spec, built the way
+  # mock/Copr would (offline after the sources are made), on the oldest
+  # supported Fedora; then installed with dnf and smoke-tested.
+  fedora-rpm:
+    name: Fedora 44 RPM
+    runs-on: ubuntu-24.04
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash  # -eo pipefail: a failing command in a pipe fails the step
+    steps:
+      # git before checkout, so the checkout is a repository (make-sources.sh
+      # archives it with git).
+      - name: Build tools and build dependencies
+        run: |
+          dnf -y install --setopt=install_weak_deps=False \
+            git rpm-build xz python3 gcc cargo rust nodejs npm desktop-file-utils \
+            'pkgconfig(gtk+-3.0)' 'pkgconfig(webkit2gtk-4.1)' 'pkgconfig(javascriptcoregtk-4.1)' 'pkgconfig(libsoup-3.0)'
+          cargo --version; node --version
+
+      - uses: actions/checkout@v7
+
+      - name: Sources (git archive + vendored crates and node_modules)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          packaging/rpm/make-sources.sh
+
+      - name: rpmbuild (offline)
+        run: |
+          # No network during the build, as in mock/Copr, where the container
+          # allows a network namespace.
+          if unshare -n true 2>/dev/null; then wrap="unshare -n"
+          elif unshare -rn true 2>/dev/null; then wrap="unshare -rn"
+          else wrap=""; echo "::notice::no network namespace in this container; building without isolation"
+          fi
+          $wrap rpmbuild -ba packaging/rpm/docview.spec \
+            --define "_sourcedir $PWD/packaging/rpm" --define "_topdir $PWD/rpmbuild"
+          ls -l rpmbuild/RPMS/x86_64 rpmbuild/SRPMS
+
+      - name: Install with dnf and smoke-test
+        run: |
+          dnf -y install --setopt=install_weak_deps=False xorg-x11-server-Xvfb xorg-x11-xauth util-linux which \
+            dbus-daemon dbus-tools google-noto-sans-fonts \
+            $(ls rpmbuild/RPMS/x86_64/docview-0*.rpm)
+          rpm -q docview
+          test -x /usr/bin/docview
+          desktop-file-validate /usr/share/applications/docview.desktop
+          # WebKit's bubblewrap sandbox cannot start in an unprivileged
+          # container; off for this test run only.
+          export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+          for f in tests/corpus/gfm.md tests/corpus/rst/features.rst tests/corpus/asciidoc/main.adoc tests/corpus/drawings/drawings.md; do
+            DOCVIEW_SMOKE=1 dbus-run-session -- xvfb-run -a timeout 90 /usr/bin/docview "$f" | grep '^{' | tail -1
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docview-fedora-44-rpm
+          path: |
+            rpmbuild/RPMS/x86_64/*.rpm
+            rpmbuild/SRPMS/*.src.rpm
+          if-no-files-found: error
