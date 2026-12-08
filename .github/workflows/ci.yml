@@ -179,9 +179,12 @@ jobs:
 
   # The native Fedora RPM from packaging/rpm/docview.spec, built the way
   # mock/Copr would (offline after the sources are made), on the oldest
-  # supported Fedora; then installed with dnf and smoke-tested.
+  # supported Fedora; then installed with dnf and smoke-tested. Other
+  # branches can run it by hand (Actions → ci → Run workflow).
   fedora-rpm:
     name: Fedora 44 RPM
+    # ~30 minutes (uncached LTO build): only for main, tags and manual runs.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     container: registry.fedoraproject.org/fedora:44
     timeout-minutes: 60

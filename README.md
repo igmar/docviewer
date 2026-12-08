@@ -64,7 +64,8 @@ packaging/rpm/make-sources.sh        # docview-VERSION.tar.gz + -vendor.tar.xz (
 rpmbuild -ba packaging/rpm/docview.spec --define "_sourcedir $PWD/packaging/rpm"
 ```
 
-CI builds it too, in a Fedora 44 container, then installs it with dnf and
+CI builds it too (on `main`, tags and manual runs, as it takes about 30
+minutes), in a Fedora 44 container, then installs it with dnf and
 smoke-tests the installed app (artifact `docview-fedora-44-rpm`, with the
 debuginfo and source RPMs). x86_64 only (the vendored frontend toolchain has
 native binaries). After a
