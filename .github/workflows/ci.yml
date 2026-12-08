@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "Also build and smoke-test on macOS (one-off; macOS is otherwise paused)"
+        type: boolean
+        default: false
 
 # A newer push to the same branch/PR cancels the running build.
 concurrency:
@@ -19,7 +24,7 @@ jobs:
         # Linux is the main target. macOS and Windows are paused until they
         # are cleared; to re-enable, add "macos-latest" / "windows-latest"
         # here (the steps below already handle both).
-        os: [ubuntu-24.04]
+        os: ${{ fromJSON(inputs.macos && '["ubuntu-24.04", "macos-latest"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -81,9 +86,9 @@ jobs:
           cargo test --workspace --locked
           cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Build app and Linux packages (deb, rpm, AppImage)
+      - name: Build app and packages (Linux deb, rpm, AppImage; macOS app, dmg)
         working-directory: ui
-        run: npx tauri build --bundles deb,rpm,appimage
+        run: npx tauri build --bundles ${{ runner.os == 'Linux' && 'deb,rpm,appimage' || 'app,dmg' }}
 
       - name: Smoke test in the real webview
         shell: bash
@@ -98,10 +103,13 @@ jobs:
             DOCVIEW_SMOKE=1 run "$bin" "$f"
           done
           # External renderers: off by default (shown as source), and the
-          # installed PlantUML and gnuplot render once enabled for the run.
-          DOCVIEW_SMOKE=1 run "$bin" tests/corpus/drawings/tools.md | grep '^{' | tail -1 > off.json
-          DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_TOOLS=plantuml,gnuplot run "$bin" tests/corpus/drawings/tools.md | grep '^{' | tail -1 > on.json
-          python3 -c "import json; a, b = (json.load(open(f)) for f in ('off.json', 'on.json')); assert a['diagrams_not_enabled'] == 2, a; assert b['diagrams_not_enabled'] == 0 and b['diagrams_failed'] == 0, b"
+          # installed PlantUML and gnuplot render once enabled for the run
+          # (installed on the Linux runner only).
+          if [ "$RUNNER_OS" = Linux ]; then
+            DOCVIEW_SMOKE=1 run "$bin" tests/corpus/drawings/tools.md | grep '^{' | tail -1 > off.json
+            DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_TOOLS=plantuml,gnuplot run "$bin" tests/corpus/drawings/tools.md | grep '^{' | tail -1 > on.json
+            python3 -c "import json; a, b = (json.load(open(f)) for f in ('off.json', 'on.json')); assert a['diagrams_not_enabled'] == 2, a; assert b['diagrams_not_enabled'] == 0 and b['diagrams_failed'] == 0, b"
+          fi
           # Find-in-page inside the real webview (WebKitGTK paints with <mark>).
           # (the session bus also logs to stdout: keep only the JSON report line)
           DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_FIND=clk run "$bin" tests/corpus/asciidoc/main.adoc | grep '^{' | tail -1 > find.json
@@ -165,6 +173,7 @@ jobs:
             target/release/bundle/deb/*.deb
             target/release/bundle/rpm/*.rpm
             target/release/bundle/appimage/*.AppImage
+            target/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
       # Packaging output (incl. the AppImage staging dir with all of WebKitGTK)
