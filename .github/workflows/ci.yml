@@ -243,7 +243,7 @@ jobs:
         run: |
           dnf -y install --setopt=install_weak_deps=False xorg-x11-server-Xvfb xorg-x11-xauth util-linux which \
             dbus-daemon dbus-tools google-noto-sans-fonts \
-            $(ls rpmbuild/RPMS/x86_64/docview-0*.rpm)
+            rpmbuild/RPMS/x86_64/docview-[0-9]*.x86_64.rpm
           rpm -q docview
           test -x /usr/bin/docview
           desktop-file-validate /usr/share/applications/docview.desktop
