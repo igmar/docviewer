@@ -63,7 +63,9 @@ pub struct AppState {
     pub current: Mutex<Option<Current>>,
     pub settings: Mutex<Settings>,
     settings_path: PathBuf,
-    initial: Mutex<Option<PathBuf>>,
+    /// The document to open once the page is ready (command line, or macOS
+    /// "open documents" before the window was up), and whether it is ready.
+    initial: Mutex<(Option<PathBuf>, bool)>,
     smoke: bool,
     pub recent_menu: Mutex<Option<tauri::menu::Submenu<tauri::Wry>>>,
 }
@@ -182,7 +184,12 @@ struct UiInit {
 #[tauri::command]
 fn ui_ready(app: AppHandle) -> UiInit {
     let state = app.state::<AppState>();
-    if let Some(p) = state.initial.lock().unwrap().take() {
+    let pending = {
+        let mut initial = state.initial.lock().unwrap();
+        initial.1 = true;
+        initial.0.take()
+    };
+    if let Some(p) = pending {
         // Load after this command has returned, so view settings are applied first.
         let app = app.clone();
         std::thread::spawn(move || {
@@ -448,7 +455,7 @@ fn main() {
                 current: Mutex::new(None),
                 settings: Mutex::new(settings),
                 settings_path,
-                initial: Mutex::new(initial_path()),
+                initial: Mutex::new((initial_path(), false)),
                 smoke: std::env::var_os("DOCVIEW_SMOKE").is_some(),
                 recent_menu: Mutex::new(None),
             });
@@ -488,8 +495,36 @@ fn main() {
             open_link,
             smoke_report
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running docview");
+        .build(tauri::generate_context!())
+        .expect("error while building docview")
+        .run(|_app, _event| {
+            // macOS: Finder ("Open With", double-click, drag onto the Dock
+            // icon) sends the files as an event, not on the command line.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                if let Some(path) = urls.iter().rev().find_map(|u| u.to_file_path().ok()) {
+                    open_from_system(_app, path);
+                }
+            }
+        });
+}
+
+/// A document handed over by the system: opened now if the page is ready,
+/// otherwise as soon as it is (ui_ready).
+#[cfg(target_os = "macos")]
+fn open_from_system(app: &AppHandle, path: PathBuf) {
+    let state = app.state::<AppState>();
+    let mut initial = state.initial.lock().unwrap();
+    if !initial.1 {
+        initial.0 = Some(path);
+        return;
+    }
+    drop(initial);
+    let app = app.clone();
+    // open_document reports failures to the page itself (doc:error).
+    std::thread::spawn(move || {
+        let _ = open_document(&app, &path, None, false);
+    });
 }
 
 #[cfg(test)]

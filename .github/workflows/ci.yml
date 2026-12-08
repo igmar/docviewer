@@ -116,6 +116,13 @@ jobs:
           # (the session bus also logs to stdout: keep only the JSON report line)
           DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_FIND=clk run "$bin" tests/corpus/asciidoc/main.adoc | grep '^{' | tail -1 > find.json
           python3 -c "import json; f = json.load(open('find.json'))['find']; assert f['matches'] == 3 == f['painted'] and f['restored'], f"
+          # macOS: a document opened the Finder way (an "open documents"
+          # event, not a command-line argument) must load.
+          if [ "$RUNNER_OS" = macOS ]; then
+            open -W -n --env DOCVIEW_SMOKE=1 --stdout "$PWD/opened.json" \
+              -a "$PWD/target/release/bundle/macos/docview.app" "$PWD/tests/corpus/gfm.md"
+            grep '^{' opened.json | tail -1 | python3 -c "import json, sys; r = json.load(sys.stdin); assert r['name'] == 'gfm.md' and r['ok'], r; print('opened via Finder event:', r['name'])"
+          fi
           # Must exit non-zero: a deliberately broken diagram / missing image.
           for f in tests/corpus/wavedrom-errors.adoc tests/corpus/missing-image.md; do
             if DOCVIEW_SMOKE=1 run "$bin" "$f"; then echo "expected $f to fail"; exit 1; fi
