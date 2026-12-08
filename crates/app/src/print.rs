@@ -115,6 +115,7 @@ fn export(_: &tauri::WebviewWindow, _: &Path, _: mpsc::Sender<Result<(), String>
 
 /// `file://` URL for an absolute path, percent-encoding everything but
 /// unreserved characters and `/`.
+#[cfg(any(target_os = "linux", test))]
 fn url_from_path(p: &Path) -> Result<String, String> {
     let s = p.to_str().ok_or("PDF path is not valid UTF-8")?;
     let mut out = String::from("file://");
