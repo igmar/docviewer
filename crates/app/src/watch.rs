@@ -89,6 +89,11 @@ mod tests {
         let inc = root.join("chapters/one.adoc");
         std::fs::write(&doc, "v1").unwrap();
         std::fs::write(&inc, "i1").unwrap();
+        // macOS (FSEvents) reports changes with a delay, so writes made just
+        // before watching starts can arrive afterwards; let them settle.
+        if cfg!(target_os = "macos") {
+            std::thread::sleep(Duration::from_secs(1));
+        }
         let count = Arc::new(AtomicUsize::new(0));
         let c = count.clone();
         let _w = watch_files_debounced(&[doc.clone(), inc.clone()], TEST_DEBOUNCE, move || {
