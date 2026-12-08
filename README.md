@@ -60,7 +60,7 @@ sudo apt install ./docview_0.1.0_amd64.deb          # Debian/Ubuntu
 come from a script that needs the network once:
 
 ```bash
-packaging/rpm/make-sources.sh        # docview-VERSION.tar.gz + -vendor.tar.xz (crates, node_modules)
+packaging/rpm/make-sources.sh        # docview-VERSION.tar.gz, -vendor.tar.xz (crates, node_modules), docview-bundled.inc
 rpmbuild -ba packaging/rpm/docview.spec --define "_sourcedir $PWD/packaging/rpm"
 ```
 
@@ -68,10 +68,9 @@ CI builds it too (on `main`, tags and manual runs, as it takes about 30
 minutes), in a Fedora 44 container, then installs it with dnf and
 smoke-tests the installed app (artifact `docview-fedora-44-rpm`, with the
 debuginfo and source RPMs). x86_64 only (the vendored frontend toolchain has
-native binaries). After a
-dependency update, regenerate the licence tag and bundled provides with
-`packaging/rpm/bundled.py` (the spec's header says how; `%check` fails when they
-are stale).
+native binaries). The RPM `License:` tag and `bundled()` provides are generated
+with the sources (`docview-bundled.inc`) from the components actually bundled,
+so dependency updates need no spec edits.
 
 ## Prerequisites
 

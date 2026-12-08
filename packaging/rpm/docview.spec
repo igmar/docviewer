@@ -6,28 +6,24 @@
 #                              --define "_sourcedir $PWD/packaging/rpm"
 #
 # The binary bundles Rust crates, npm packages (the web frontend) and
-# jgraph's draw.io viewer. %%bundled_licenses and bundled-provides.inc are
-# generated from the app's own licence list; after a dependency update run
-#   npm --prefix ui run licenses
-#   packaging/rpm/bundled.py license    # paste into %%bundled_licenses
-#   packaging/rpm/bundled.py provides > packaging/rpm/bundled-provides.inc
-# (%%check fails the build when either is out of date).
+# jgraph's draw.io viewer. make-sources.sh writes the License: tag and the
+# bundled() Provides for exactly those (docview-bundled.inc, Source2); %%check
+# confirms the build bundles the same, so they never need editing by hand.
 
 %global appid nl.palsenberg.docview
-%global bundled_licenses MIT AND ((MIT OR Apache-2.0) AND Unicode-3.0) AND ((MIT OR Apache-2.0) AND Unicode-DFS-2016) AND (0BSD OR MIT OR Apache-2.0) AND (Apache-2.0 AND MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT) AND (BSD-3-Clause AND MIT) AND (BSD-3-Clause OR MIT) AND (CC-BY-4.0 AND OFL-1.1 AND MIT) AND (CC0-1.0 OR MIT-0 OR Apache-2.0) AND (EPL-2.0 OR GPL-3.0-or-later) AND (MIT OR Apache-2.0 OR Zlib) AND (MIT OR Apache-2.0) AND (MIT OR Zlib OR Apache-2.0) AND (MPL-2.0 OR Apache-2.0) AND (Unlicense OR MIT) AND (Zlib OR Apache-2.0 OR MIT) AND 0BSD AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND BlueOak-1.0.0 AND CC0-1.0 AND EPL-2.0 AND ISC AND MPL-2.0 AND Unicode-3.0 AND Unlicense AND Zlib
 
 Name:           docview
 Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Read-only viewer for AsciiDoc, reStructuredText and Markdown
 
-# docview itself is MIT; the rest is bundled code (see above).
-License:        %{bundled_licenses}
 URL:            https://github.com/igmar/docviewer
 Source0:        %{name}-%{version}.tar.gz
 # cargo vendor + ui/node_modules (packaging/rpm/make-sources.sh)
 Source1:        %{name}-%{version}-vendor.tar.xz
-Source2:        bundled-provides.inc
+# License: and bundled() Provides, generated (see above); included here.
+Source2:        %{name}-bundled.inc
+%include %{SOURCE2}
 
 # The vendored frontend toolchain (Vite/Rolldown) has x86_64 native binaries.
 ExclusiveArch:  x86_64
@@ -52,8 +48,6 @@ Recommends:     gstreamer1-plugins-good
 # Optional renderers, enabled under Edit > External Renderers.
 Suggests:       plantuml
 Suggests:       gnuplot
-
-%include %{SOURCE2}
 
 %description
 docview renders AsciiDoc, reStructuredText and Markdown documents for
@@ -119,7 +113,7 @@ install -Dpm 0644 packaging/linux/docview-asciidoc.xml \
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/docview.desktop
-python3 packaging/rpm/bundled.py check '%{bundled_licenses}' %{SOURCE2}
+python3 packaging/rpm/bundled.py check %{SOURCE2}
 export RUSTFLAGS='%{build_rustflags}'
 cargo test --release --frozen -p docview-core -p docview-rst
 
