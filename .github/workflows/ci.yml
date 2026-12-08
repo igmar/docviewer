@@ -26,7 +26,8 @@ jobs:
         # Linux is the main target. macOS and Windows are paused until they
         # are cleared; to re-enable, add "macos-latest" / "windows-latest"
         # here (the steps below already handle both).
-        os: ${{ fromJSON(inputs.macos && '["ubuntu-24.04", "macos-latest"]' || '["ubuntu-24.04"]') }}
+        # macOS: on release tags (v*) and when asked for in a manual run.
+        os: ${{ fromJSON((inputs.macos || startsWith(github.ref, 'refs/tags/v')) && '["ubuntu-24.04", "macos-latest"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -260,3 +261,49 @@ jobs:
             rpmbuild/RPMS/x86_64/*.rpm
             rpmbuild/SRPMS/*.src.rpm
           if-no-files-found: error
+
+  # Pushing a tag v1.2.3 publishes a GitHub Release, once every job above
+  # passed for that tag: Linux .deb/.rpm/AppImage, the Fedora RPM + SRPM,
+  # the macOS .dmg (unsigned) and SHA256SUMS, with that version's section of
+  # CHANGELOG.md as the notes.
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, fedora-rpm]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag matches the version
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/app/Cargo.toml | head -1)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME does not match version $v in crates/app/Cargo.toml"; exit 1; }
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      - name: Collect the release files
+        run: |
+          mkdir dist
+          find artifacts -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.dmg' \) \
+            ! -name '*-debuginfo-*' ! -name '*-debugsource-*' -exec cp -t dist {} +
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -l dist
+          for want in '*.deb' '*.AppImage' '*.dmg' '*.fc44.x86_64.rpm' '*.src.rpm'; do
+            compgen -G "dist/$want" > /dev/null || { echo "::error::missing $want"; exit 1; }
+          done
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          awk -v v="$v" '/^## /{ p = (index($0, "## " v " ") == 1 || $0 == "## " v); next } p' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "::error::no '## $v' section in CHANGELOG.md"; exit 1; }
+          cat notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "docview ${GITHUB_REF_NAME#v}" --notes-file notes.md

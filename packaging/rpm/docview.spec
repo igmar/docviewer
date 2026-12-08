@@ -13,7 +13,7 @@
 %global appid nl.palsenberg.docview
 
 Name:           docview
-Version:        0.1.0
+Version:        1.0.0
 Release:        1%{?dist}
 Summary:        Read-only viewer for AsciiDoc, reStructuredText and Markdown
 
@@ -126,5 +126,8 @@ cargo test --release --frozen -p docview-core -p docview-rst
 %{_datadir}/mime/packages/docview-asciidoc.xml
 
 %changelog
+* Tue Dec 08 2026 Igmar Palsenberg <igmar@palsenberg.com> - 1.0.0-1
+- First release (1.0.0)
+
 * Sat Dec 05 2026 Igmar Palsenberg <igmar@palsenberg.com> - 0.1.0-1
 - Initial package

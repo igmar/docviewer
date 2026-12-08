@@ -44,14 +44,22 @@ light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are
 
 ## Install (Linux)
 
-CI builds `.deb`, `.rpm` and AppImage packages (artifact `docview-ubuntu-24.04`).
-The packages register docview as a viewer for Markdown, reStructuredText and
-AsciiDoc (including a `text/x-asciidoc` MIME type, which shared-mime-info lacks).
+Download a package from the [Releases](https://github.com/igmar/docviewer/releases)
+page: `.deb`, `.rpm` and AppImage for Linux (x86_64), a native RPM for Fedora 44
+and later, and a `.dmg` for macOS (Apple Silicon, unsigned: right-click → Open
+the first time). The Linux packages register docview as a viewer for Markdown,
+reStructuredText and AsciiDoc (including a `text/x-asciidoc` MIME type, which
+shared-mime-info lacks). See [CHANGELOG.md](CHANGELOG.md) for what each release
+contains.
 
 ```bash
-sudo dnf install ./docview-0.1.0-1.x86_64.rpm       # Fedora
-sudo apt install ./docview_0.1.0_amd64.deb          # Debian/Ubuntu
+sudo dnf install ./docview-1.0.0-1.fc44.x86_64.rpm  # Fedora 44+
+sudo apt install ./docview_1.0.0_amd64.deb          # Debian/Ubuntu
 ```
+
+Releases are made by pushing a tag `vX.Y.Z` that matches the version in the
+`Cargo.toml` files (with a `## X.Y.Z` section in CHANGELOG.md): CI builds and
+tests everything for that tag, including macOS, then publishes the release.
 
 ### Fedora RPM from source (Fedora 44 and later)
 

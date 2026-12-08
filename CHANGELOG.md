@@ -1,0 +1,44 @@
+# Changelog
+
+## 1.0.0 — 2026-12-08
+
+First release: a read-only desktop viewer for AsciiDoc, reStructuredText and
+Markdown that works fully offline and treats documents as untrusted.
+
+### Formats
+
+- **AsciiDoc** (asciidoctor.js): includes, images, math, syntax highlighting,
+  callouts, source line numbers and highlighted lines, Font Awesome icons,
+  `[tabs]`, local video and audio, Antora resource IDs and cross-references,
+  asciidoctor-bibtex citations.
+- **reStructuredText** (own parser): docutils plus the common Sphinx
+  directives and roles; numbered figures, tables, code blocks and equations
+  (`:numref:`, `:eq:`); code line numbers and emphasis; sphinx-design,
+  sphinx-tabs, `hlist`, video embeds; sphinxcontrib-bibtex through `conf.py`.
+- **Markdown**: GitHub parity (alerts, math, emoji, `<picture>` light/dark
+  images, centred headers, front matter, maps, STL models) and the common
+  dialects (Obsidian callouts and wiki links, MkDocs admonitions and tabs,
+  Docusaurus/VuePress containers, `==mark==`, abbreviations, `[TOC]`).
+
+### Diagrams
+
+WaveDrom, Mermaid, Graphviz, svgbob, ditaa (approximated), pikchr, Vega,
+Vega-Lite, bytefield, nomnoml, GeoJSON/TopoJSON maps, STL models, draw.io
+(the official viewer and icon libraries, bundled) and Excalidraw, all offline.
+PlantUML, D2, exact ditaa, gnuplot, blockdiag and others through local
+programs, opt-in under Edit → External Renderers.
+
+### App
+
+Open, recent files, reload and live reload on save, outline sidebar,
+light/dark themes, zoom, find in document, link routing, printing and
+Export PDF (Linux), About box with all third-party licences.
+
+### Packages
+
+- Linux: `.deb`, `.rpm` and AppImage (x86_64).
+- Fedora 44 and later: a native RPM built from `packaging/rpm/docview.spec`,
+  plus its source RPM.
+- macOS (Apple Silicon): a `.dmg`, **unsigned and not notarised**. macOS blocks
+  it on first open: right-click the app → Open, or allow it under System
+  Settings → Privacy & Security. Export PDF is not available on macOS yet.
