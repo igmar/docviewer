@@ -63,12 +63,18 @@ pub struct AppState {
     pub current: Mutex<Option<Current>>,
     pub settings: Mutex<Settings>,
     settings_path: PathBuf,
-    /// The document to open once the page is ready (command line, or macOS
-    /// "open documents" before the window was up), and whether it is ready.
-    initial: Mutex<(Option<PathBuf>, bool)>,
     smoke: bool,
     pub recent_menu: Mutex<Option<tauri::menu::Submenu<tauri::Wry>>>,
 }
+
+/// The document to open once the page is ready (command line, or macOS
+/// "open documents" before the window was up), and whether it is ready.
+///
+/// Registered on the builder, not in `setup`: when a file is dropped on the
+/// Dock icon of a docview that isn't running, macOS delivers the "open
+/// documents" event before `setup` has run, and looking up state that isn't
+/// managed yet panics inside the Apple Event handler, which aborts the app.
+struct Initial(Mutex<(Option<PathBuf>, bool)>);
 
 impl AppState {
     /// Smoke runs (scripts, CI) never write the user's settings.
@@ -184,10 +190,11 @@ struct UiInit {
 #[tauri::command]
 fn ui_ready(app: AppHandle) -> UiInit {
     let state = app.state::<AppState>();
+    let initial = app.state::<Initial>();
     let pending = {
-        let mut initial = state.initial.lock().unwrap();
-        initial.1 = true;
-        initial.0.take()
+        let mut slot = initial.0.lock().unwrap();
+        slot.1 = true;
+        slot.0.take()
     };
     if let Some(p) = pending {
         // Load after this command has returned, so view settings are applied first.
@@ -441,6 +448,7 @@ fn navigation_allowed(url: &Url) -> bool {
 
 fn main() {
     tauri::Builder::default()
+        .manage(Initial(Mutex::new((initial_path(), false))))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol("doc", |ctx, request, responder| {
@@ -455,7 +463,6 @@ fn main() {
                 current: Mutex::new(None),
                 settings: Mutex::new(settings),
                 settings_path,
-                initial: Mutex::new((initial_path(), false)),
                 smoke: std::env::var_os("DOCVIEW_SMOKE").is_some(),
                 recent_menu: Mutex::new(None),
             });
@@ -513,13 +520,13 @@ fn main() {
 /// otherwise as soon as it is (ui_ready).
 #[cfg(target_os = "macos")]
 fn open_from_system(app: &AppHandle, path: PathBuf) {
-    let state = app.state::<AppState>();
-    let mut initial = state.initial.lock().unwrap();
-    if !initial.1 {
-        initial.0 = Some(path);
+    let initial = app.state::<Initial>();
+    let mut slot = initial.0.lock().unwrap();
+    if !slot.1 {
+        slot.0 = Some(path);
         return;
     }
-    drop(initial);
+    drop(slot);
     let app = app.clone();
     // open_document reports failures to the page itself (doc:error).
     std::thread::spawn(move || {

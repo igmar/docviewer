@@ -133,6 +133,17 @@ jobs:
               tail -20 opened.err; exit 1
             fi
             grep '^{' opened.json | tail -1 | python3 -c "import json, sys; r = json.load(sys.stdin); assert r['name'] == 'gfm.md' and r['ok'], r; print('opened via Finder event:', r['name'])"
+            # Cold start (a file dropped on the Dock icon): macOS sends the
+            # event before the app has set itself up. It must not crash.
+            open -a "$app" "$PWD/tests/corpus/gfm.md"
+            sleep 10
+            if ! pgrep -x docview > /dev/null; then
+              echo "::error::docview exited after a cold start with a document"
+              ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i docview && head -60 ~/Library/Logs/DiagnosticReports/docview*
+              exit 1
+            fi
+            echo "cold start with a document: still running"
+            pkill -x docview || true
           fi
           # Must exit non-zero: a deliberately broken diagram / missing image.
           for f in tests/corpus/wavedrom-errors.adoc tests/corpus/missing-image.md; do
