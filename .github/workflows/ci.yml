@@ -181,6 +181,19 @@ jobs:
           check tests/corpus/drawings/drawings.md 'Process step'  # draw.io text (official viewer, local stencils)
           check tests/corpus/sphinx/extensions.rst 'Knu84'  # citations resolved through conf.py
           check tests/corpus/diagrams/diagrams.adoc 'Diagram sample'
+          # macOS once printed a page with content missing: export one file
+          # repeatedly and require text from the middle and the end each time.
+          if [ "$RUNNER_OS" = macOS ]; then
+            for i in $(seq 10); do
+              out=$RUNNER_TEMP/repeat.pdf; rm -f "$out"
+              DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF="$out" run target/release/docview tests/corpus/asciidoc/extensions.adoc > /dev/null
+              text=$(pdftotext "$out" -)
+              for want in 'Plain text in the third tab' 'Timing Closure'; do
+                grep -q "$want" <<< "$text" || { echo "::error::export $i: missing '$want'"; failed=1; }
+              done
+            done
+            echo "repeated export: done"
+          fi
           exit "${failed:-0}"
 
       - name: Install the .deb and smoke-test the installed app

@@ -210,6 +210,10 @@ mod macos {
             let op = webview.printOperationWithPrintInfo(&info);
             op.setShowsPrintPanel(false);
             op.setShowsProgressPanel(false);
+            // On the main thread WebKit draws each page from whatever it has
+            // received from the web process so far, which can leave content
+            // out. On its own print thread it waits for each page's data.
+            op.setCanSpawnSeparateThread(true);
             // WKWebView's print view starts with an empty frame, which
             // produces blank pages unless it is given the webview's size.
             if let Some(view) = op.view() {
