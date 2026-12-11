@@ -13,7 +13,7 @@
 %global appid nl.palsenberg.docview
 
 Name:           docview
-Version:        1.0.1
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Read-only viewer for AsciiDoc, reStructuredText and Markdown
 
@@ -126,6 +126,9 @@ cargo test --release --frozen -p docview-core -p docview-rst
 %{_datadir}/mime/packages/docview-asciidoc.xml
 
 %changelog
+* Fri Dec 11 2026 Igmar Palsenberg <igmar@palsenberg.com> - 1.1.0-1
+- Export PDF on macOS; intended page margins on every platform (1.1.0)
+
 * Fri Dec 11 2026 Igmar Palsenberg <igmar@palsenberg.com> - 1.0.1-1
 - macOS: no crash when a document starts the app (1.0.1)
 
