@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **macOS:** View → Export PDF… (⌘⇧E) now works on macOS too, with the same
+  print stylesheet and page margins as on Linux.
+
+### Fixed
+
+- Export PDF used the system's default ¼-inch page margins instead of the
+  intended 18/16/20 mm; both platforms now use the latter.
+
 ## 1.0.1 — 2026-12-11
 
 ### Fixed

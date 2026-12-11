@@ -151,13 +151,23 @@ jobs:
           done
 
       - name: PDF export in the real webview
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install --quiet poppler
+            run() { "$@"; }
+          else
+            run() { dbus-run-session -- xvfb-run -a timeout 120 "$@"; }
+          fi
           check() {  # file, expected text
-            out=/tmp/$(basename "$1").pdf
-            DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF="$out" dbus-run-session -- xvfb-run -a timeout 120 target/release/docview "$1" | grep '^{' | tail -1
+            out=$RUNNER_TEMP/$(basename "$1").pdf
+            DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF="$out" run target/release/docview "$1" | grep '^{' | tail -1
             pdfinfo "$out" | grep -E '^(Pages|Page size):'
             pdftotext "$out" - | grep -q "$2" || { echo "missing '$2' in $out"; exit 1; }
+            # The page margins (16 mm = 45 pt at the left) apply, once: not
+            # the platform default (1/4 inch), and not doubled.
+            pdftotext -f 1 -l 1 -bbox "$out" - | python3 -c "import re, sys; x = min(float(m) for m in re.findall(r'<word xMin=\"([0-9.]+)\"', sys.stdin.read())); print('left margin', round(x), 'pt'); assert 40 < x < 55, x"
           }
           check tests/corpus/gfm.md 'Tables and lists'  # avoid ligatures (fl -> ﬂ) in pdftotext output
           check tests/corpus/dialects.md 'Hidden until opened'  # collapsed blocks and every tab are printed
