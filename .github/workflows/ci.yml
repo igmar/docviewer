@@ -164,7 +164,11 @@ jobs:
             out=$RUNNER_TEMP/$(basename "$1").pdf
             DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF="$out" run target/release/docview "$1" | grep '^{' | tail -1
             pdfinfo "$out" | grep -E '^(Pages|Page size):'
-            pdftotext "$out" - | grep -q "$2" || { echo "missing '$2' in $out"; exit 1; }
+            if ! pdftotext "$out" - | grep -q "$2"; then
+              echo "::error::missing '$2' in $out; nearby text:"
+              pdftotext "$out" - | grep -n -i -C3 -E "$(echo "$2" | awk '{print $1 "|" $NF}')" | head -60
+              failed=1
+            fi
             # The page margins (16 mm = 45 pt at the left) apply, once: not
             # the platform default (1/4 inch), and not doubled.
             pdftotext -f 1 -l 1 -bbox "$out" - | python3 -c "import re, sys; x = min(float(m) for m in re.findall(r'<word xMin=\"([0-9.]+)\"', sys.stdin.read())); print('left margin', round(x), 'pt'); assert 40 < x < 55, x"
@@ -177,6 +181,7 @@ jobs:
           check tests/corpus/drawings/drawings.md 'Process step'  # draw.io text (official viewer, local stencils)
           check tests/corpus/sphinx/extensions.rst 'Knu84'  # citations resolved through conf.py
           check tests/corpus/diagrams/diagrams.adoc 'Diagram sample'
+          exit "${failed:-0}"
 
       - name: Install the .deb and smoke-test the installed app
         if: runner.os == 'Linux'
