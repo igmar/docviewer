@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 — 2026-12-11
+
+### Fixed
+
+- **macOS:** docview crashed when a document started it, for example a file
+  dropped on the Dock icon, or opened with "Open With" or a double-click,
+  while docview wasn't running. The document now opens.
+
 ## 1.0.0 — 2026-12-08
 
 First release: a read-only desktop viewer for AsciiDoc, reStructuredText and
