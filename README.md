@@ -55,8 +55,8 @@ shared-mime-info lacks). See [CHANGELOG.md](CHANGELOG.md) for what each release
 contains.
 
 ```bash
-sudo dnf install ./docview-1.1.0-1.fc44.x86_64.rpm  # Fedora 44+
-sudo apt install ./docview_1.1.0_amd64.deb          # Debian/Ubuntu
+sudo dnf install ./docview-1.2.0-1.fc44.x86_64.rpm  # Fedora 44+
+sudo apt install ./docview_1.2.0_amd64.deb          # Debian/Ubuntu
 ```
 
 Releases are made by pushing a tag `vX.Y.Z` that matches the version in the
