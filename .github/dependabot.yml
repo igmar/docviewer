@@ -1,11 +1,54 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
+# Dependency updates: one grouped PR per ecosystem per week (plus one for
+# security fixes), instead of a PR, and a CI run, for every package.
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 
 version: 2
 updates:
-  - package-ecosystem: "cargo" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  - package-ecosystem: cargo
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: weekly
+    groups:
+      cargo:
+        applies-to: version-updates
+        patterns: ["*"]
+      cargo-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # The platform bindings must stay on the versions Tauri/wry use:
+      # another version builds a second copy whose types don't match
+      # (glib, gtk, webkit2gtk on Linux; objc2* on macOS; webview2-com and
+      # windows* on Windows). Patch updates are fine.
+      - dependency-name: "glib"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "gtk"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "webkit2gtk"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "objc2*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "webview2-com"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "windows*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # `tauri build` requires the tauri crate and @tauri-apps/api (npm) on
+      # the same minor version, and they arrive in separate PRs: minor
+      # upgrades of Tauri are done by hand, both together.
+      - dependency-name: "tauri"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: npm
+    directory: /ui
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        applies-to: version-updates
+        patterns: ["*"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "@tauri-apps/api"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
