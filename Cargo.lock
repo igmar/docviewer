@@ -923,7 +923,7 @@ checksum = "780955b8b195a21ab8e4ac6b60dd1dbdcec1dc6c51c0617964b08c81785e12c9"
 
 [[package]]
 name = "docview"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "docview-core",
  "docview-rst",
@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "docview-core"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "ammonia",
  "comrak",
@@ -961,7 +961,7 @@ dependencies = [
 
 [[package]]
 name = "docview-rst"
-version = "1.2.0"
+version = "1.3.0"
 
 [[package]]
 name = "dom_query"

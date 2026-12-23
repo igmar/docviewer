@@ -13,7 +13,7 @@
 %global appid nl.palsenberg.docview
 
 Name:           docview
-Version:        1.2.0
+Version:        1.3.0
 Release:        1%{?dist}
 Summary:        Read-only viewer for AsciiDoc, reStructuredText, Markdown and PDF
 
@@ -127,6 +127,9 @@ cargo test --release --frozen -p docview-core -p docview-rst
 %{_datadir}/mime/packages/docview-asciidoc.xml
 
 %changelog
+* Wed Dec 23 2026 Igmar Palsenberg <igmar@palsenberg.com> - 1.3.0-1
+- PDF files and PDF figures (1.3.0)
+
 * Wed Dec 23 2026 Igmar Palsenberg <igmar@palsenberg.com> - 1.2.0-1
 - Windows installers; Export PDF on Windows (1.2.0)
 

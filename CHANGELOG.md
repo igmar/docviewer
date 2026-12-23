@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-23
 
 ### Added
 
@@ -14,6 +14,12 @@
 - **PDF figures:** a PDF referenced as an image in AsciiDoc, RST or Markdown
   (`image::figure.pdf[]`, `![](figure.pdf)`) shows its first page, or another
   with `#page=N`.
+
+### Changed
+
+- **Dependencies:** mermaid 13 (labels are always plain SVG text now; the
+  diagrams look the same), comrak 1.4, asciidoctor.js 4.4, WaveDrom 3.11,
+  highlight.js 11.13, Vega 6.4.3 and smaller updates.
 
 ## 1.2.0 — 2026-12-23
 
