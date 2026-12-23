@@ -106,7 +106,7 @@ jobs:
           # bus, WebKitGTK waits ~30 s for a D-Bus timeout on every launch.
           run() { if [ "$RUNNER_OS" = Linux ]; then dbus-run-session -- xvfb-run -a $to "$@"; else $to "$@"; fi; }
           bin=target/release/docview; [ "$RUNNER_OS" = Windows ] && bin=target/release/docview.exe
-          for f in tests/corpus/wavedrom.adoc tests/corpus/asciidoc/main.adoc tests/corpus/asciidoc/extensions.adoc tests/corpus/antora/docs/modules/ROOT/pages/index.adoc tests/corpus/basic.rst tests/corpus/rst/features.rst tests/corpus/sphinx/extensions.rst tests/corpus/gfm.md tests/corpus/github.md tests/corpus/dialects.md tests/corpus/drawings/drawings.md tests/corpus/diagrams/diagrams.md tests/corpus/diagrams/diagrams.rst tests/corpus/diagrams/diagrams.adoc; do
+          for f in tests/corpus/wavedrom.adoc tests/corpus/asciidoc/main.adoc tests/corpus/asciidoc/extensions.adoc tests/corpus/antora/docs/modules/ROOT/pages/index.adoc tests/corpus/basic.rst tests/corpus/rst/features.rst tests/corpus/sphinx/extensions.rst tests/corpus/gfm.md tests/corpus/github.md tests/corpus/dialects.md tests/corpus/drawings/drawings.md tests/corpus/diagrams/diagrams.md tests/corpus/diagrams/diagrams.rst tests/corpus/diagrams/diagrams.adoc tests/corpus/pdf/figures.md tests/corpus/pdf/figures.adoc; do
             DOCVIEW_SMOKE=1 run "$bin" "$f"
           done
           # External renderers: off by default (shown as source), and the
@@ -121,6 +121,9 @@ jobs:
           # (the session bus also logs to stdout: keep only the JSON report line)
           DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_FIND=clk run "$bin" tests/corpus/asciidoc/main.adoc | grep '^{' | tail -1 > find.json
           python3 -c "import json; f = json.load(open('find.json'))['find']; assert f['matches'] == 3 == f['painted'] and f['restored'], f"
+          # A PDF (pdf.js): every page, its text layer, and find in it.
+          DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_FIND="quartz harbour" run "$bin" tests/corpus/pdf/sample.pdf | grep '^{' | tail -1 > pdf.json
+          python3 -c "import json; r = json.load(open('pdf.json')); f = r['find']; assert r['ok'] and r.get('pages') == 3 and r['text_chars'] > 300 and f['matches'] == 1 == f['painted'], r; print('pdf:', r['pages'], 'pages,', r['text_chars'], 'characters')"
           # macOS: a document opened the Finder way must load. The app runs
           # in smoke mode with no file; `open -a` then hands it the document
           # as an "open documents" event, as Finder does, and the app reports
@@ -189,6 +192,9 @@ jobs:
           check tests/corpus/drawings/drawings.md 'Process step'  # draw.io text (official viewer, local stencils)
           check tests/corpus/sphinx/extensions.rst 'Knu84'  # citations resolved through conf.py
           check tests/corpus/diagrams/diagrams.adoc 'Diagram sample'
+          # A PDF document is exported as itself.
+          DOCVIEW_SMOKE=1 DOCVIEW_SMOKE_PDF="$RUNNER_TEMP/copy.pdf" run target/release/docview tests/corpus/pdf/sample.pdf > /dev/null
+          cmp tests/corpus/pdf/sample.pdf "$RUNNER_TEMP/copy.pdf" && echo "sample.pdf: exported as itself"
           # macOS once printed a page with content missing: export one file
           # repeatedly and require text from the middle and the end each time.
           if [ "$RUNNER_OS" = macOS ]; then

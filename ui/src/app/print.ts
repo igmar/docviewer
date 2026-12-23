@@ -26,6 +26,8 @@ const settle = () => new Promise((r) => setTimeout(r, 50));
 
 export async function printDocument(doc: HTMLElement) {
   const restore = expand(doc);
+  // A PDF draws its pages as they scroll into view: draw them all first.
+  if (doc.querySelector('.vw-pdf')) await (await import('./pdf.ts')).drawAllPagesForPrint();
   await settle();
   await invoke('print_document');
   // The native dialog gives no completion signal and WebKit paginates after

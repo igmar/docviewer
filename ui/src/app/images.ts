@@ -39,6 +39,12 @@ export async function loadImages(doc: HTMLElement, baseUrl: string): Promise<Ima
       loading.push(stlModel(img, url));
       continue;
     }
+    // A PDF figure: one page drawn into the image (`#page=N`, default 1).
+    const pdf = /\.pdf(?:#page=(\d+))?$/i.exec(src.replace(/\?[^#]*/, ''));
+    if (pdf) {
+      loading.push(pdfFigure(img, url.replace(/#.*$/, ''), Number(pdf[1] ?? 1)));
+      continue;
+    }
     // draw.io and Excalidraw source files (exported .drawio.svg / .png load as images).
     const drawing = /\.(drawio|dio|drawio\.xml|excalidraw|excalidraw\.json)([?#].*)?$/i.exec(src)?.[1].toLowerCase();
     if (drawing) {
@@ -176,6 +182,25 @@ async function drawingFile(img: HTMLImageElement, url: string, kind: 'drawio' | 
 }
 
 /** An image reference to an STL model becomes the interactive 3D view. */
+/** An image reference to a PDF: its page drawn in place, keeping the <img>. */
+async function pdfFigure(img: HTMLImageElement, url: string, page: number): Promise<boolean> {
+  try {
+    const out = await (await import('./pdf.ts')).pdfFigure(url, page);
+    if (!img.getAttribute('width') && !img.getAttribute('height')) {
+      img.width = out.width;
+      img.height = out.height;
+    }
+    img.classList.add('vw-pdf-figure');
+    img.src = out.src;
+    return true;
+  } catch (e) {
+    img.removeAttribute('src');
+    img.classList.add('vw-broken-image');
+    img.title = `PDF figure not shown: ${url} (${(e as Error).message})`;
+    return false;
+  }
+}
+
 async function stlModel(img: HTMLImageElement, url: string): Promise<boolean> {
   try {
     const res = await fetch(url);

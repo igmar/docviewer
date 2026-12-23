@@ -77,7 +77,7 @@ function build(version: string, components: Component[], texts: string[]): HTMLD
   dialog.append(
     el('header', {},
       el('h2', { textContent: 'docview' }),
-      el('p', { textContent: `Version ${version} · read-only viewer for AsciiDoc, reStructuredText and Markdown` }),
+      el('p', { textContent: `Version ${version} · read-only viewer for AsciiDoc, reStructuredText, Markdown and PDF` }),
       el('p', { className: 'vw-about-muted', textContent: 'Licensed under MIT OR Apache-2.0. It includes the third-party components below; select one to read its licence.' }),
     ),
     filter,

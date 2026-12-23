@@ -67,7 +67,7 @@ impl docview_rst::Resolver for SandboxResolver<'_> {
 pub fn load(path: &Path, root: &Path) -> Result<LoadedDocument, String> {
     let t0 = Instant::now();
     let shown = path.display();
-    let format = Format::detect(path).ok_or_else(|| format!("{shown}: not an AsciiDoc, RST or Markdown file"))?;
+    let format = Format::detect(path).ok_or_else(|| format!("{shown}: not an AsciiDoc, RST, Markdown or PDF file"))?;
     let meta = std::fs::metadata(path).map_err(|e| format!("{shown}: {e}"))?;
     if !meta.is_file() {
         return Err(format!("{shown}: not a regular file"));
@@ -75,7 +75,8 @@ pub fn load(path: &Path, root: &Path) -> Result<LoadedDocument, String> {
     if meta.len() > MAX_DOCUMENT_BYTES {
         return Err(format!("{shown}: file is larger than {} MiB", MAX_DOCUMENT_BYTES >> 20));
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("{shown}: {e}"))?;
+    // A PDF is not read here: the page fetches its bytes through doc://.
+    let bytes = if format == Format::Pdf { Vec::new() } else { std::fs::read(path).map_err(|e| format!("{shown}: {e}"))? };
     let text = String::from_utf8_lossy(&bytes).into_owned();
     let mut dependencies = Vec::new();
     let mut bibtex = None;
@@ -105,7 +106,7 @@ pub fn load(path: &Path, root: &Path) -> Result<LoadedDocument, String> {
             (Some(r.html), diags)
         }
         Format::Markdown => (Some(markdown::render(&text)), Vec::new()),
-        Format::Asciidoc => (None, Vec::new()),
+        Format::Asciidoc | Format::Pdf => (None, Vec::new()),
     };
     Ok(LoadedDocument {
         path: path.to_string_lossy().into_owned(),

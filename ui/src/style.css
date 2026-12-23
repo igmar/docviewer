@@ -431,3 +431,76 @@ span.vw-drawing img { display: block; max-width: 100%; height: auto; }
 .vw-tools-message { color: var(--err-fg); margin: 6px 20px 0; min-height: 1em; }
 #vw-tools footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 20px 14px; }
 #vw-tools footer button { font: inherit; padding: 5px 14px; }
+
+/* --- PDF documents (app/pdf.ts) --------------------------------------------- */
+#vw-doc:has(> .vw-pdf) { max-width: none; }
+.vw-pdf { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px 0 24px; }
+.vw-pdf-page {
+  position: relative;
+  flex: none;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.vw-pdf-page > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vw-pdf-link { position: absolute; z-index: 2; border-radius: 2px; }
+.vw-pdf-link:hover { background: rgb(0 100 255 / 0.12); outline: 1px solid rgb(0 100 255 / 0.4); }
+.vw-pdf-anchor { position: absolute; left: 0; width: 1px; height: 1px; scroll-margin-top: 8px; }
+.vw-pdf-page { scroll-margin-top: 8px; }
+
+/* pdf.js text layer (from pdfjs-dist/web/pdf_viewer.css): transparent text
+   over the canvas, for selection and find. */
+.textLayer {
+  color-scheme: only light;
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent { display: contents; }
+.textLayer span[role='img'] { user-select: none; cursor: default; }
+.textLayer ::selection { background: rgb(0 0 255 / 0.25); color: transparent; }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+/* Find: the highlight multiplies with the drawn page below, so the glyphs
+   stay dark on the usual find colours. */
+.vw-pdf .textLayer { mix-blend-mode: multiply; }
+.vw-pdf .textLayer ::highlight(vw-find) { background-color: #ffe58a; color: transparent; }
+.vw-pdf .textLayer ::highlight(vw-find-current) { background-color: #ff9632; color: transparent; }
+#vw-doc .vw-pdf .textLayer mark.vw-find { background-color: #ffe58a; color: transparent; }
+#vw-doc .vw-pdf .textLayer mark.vw-find.vw-find-current { background-color: #ff9632; }

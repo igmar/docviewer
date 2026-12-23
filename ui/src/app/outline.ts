@@ -3,6 +3,12 @@
 
 const SKIP = '#toc, .vw-diagram, .vw-frontmatter, nav';
 
+export interface OutlineEntry {
+  target: HTMLElement;
+  depth: number;
+  title: string;
+}
+
 export class Outline {
   private headings: HTMLElement[] = [];
   private links = new Map<HTMLElement, HTMLAnchorElement>();
@@ -23,22 +29,32 @@ export class Outline {
     });
   }
 
+  /** From the document's headings. */
   rebuild() {
-    this.headings = Array.from(this.doc.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')).filter(
+    const headings = Array.from(this.doc.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')).filter(
       (h) => !h.closest(SKIP) && h.textContent?.trim(),
     );
+    const minLevel = Math.min(...headings.map(level), 6);
+    this.build(headings.map((h) => ({ target: h, depth: level(h) - minLevel, title: headingText(h) })));
+  }
+
+  /**
+   * From explicit entries (a PDF's bookmarks), in document order: `target`
+   * is the element to scroll to, `depth` 0 for the top level.
+   */
+  build(entries: OutlineEntry[]) {
+    this.headings = entries.map((e) => e.target);
     this.links.clear();
     this.active = null;
     const list = document.createElement('ul');
-    const minLevel = Math.min(...this.headings.map(level), 6);
-    for (const [i, h] of this.headings.entries()) {
+    for (const [i, { target: h, depth, title }] of entries.entries()) {
       // RST puts the id on the enclosing <section>; link to that, not a copy.
       const id = h.id || sectionId(h) || (h.id = `vw-h-${i}`);
       const li = document.createElement('li');
-      li.style.setProperty('--depth', String(level(h) - minLevel));
+      li.style.setProperty('--depth', String(depth));
       const a = document.createElement('a');
       a.href = `#${id}`;
-      a.textContent = headingText(h);
+      a.textContent = title;
       a.title = a.textContent;
       a.addEventListener('click', (e) => {
         e.preventDefault();

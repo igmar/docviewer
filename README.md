@@ -1,7 +1,7 @@
 # docview
 
 Read-only desktop viewer for AsciiDoc, reStructuredText and Markdown, with
-embedded diagrams (WaveDrom first). Linux, macOS and Windows.
+embedded diagrams (WaveDrom first), and for PDF files. Linux, macOS and Windows.
 See [viewer-plan.adoc](viewer-plan.adoc) for scope and milestones.
 
 Status: **v1 and v2 complete on Linux** (v2: printing and PDF export, Markdown parity,
@@ -19,7 +19,10 @@ bytefield, nomnoml, draw.io (jgraph's official viewer with its icon libraries, v
 Excalidraw, all offline; `.drawio` and `.excalidraw` files can be used as images. PlantUML, D2,
 exact ditaa, gnuplot, blockdiag and others render through local programs once enabled under
 Edit → External Renderers… (off by default; run without a shell, in a scratch folder, with a
-time limit). The app has open/recent/reload, live reload on save, an outline sidebar,
+time limit). PDF files open in the viewer too (pdf.js: pages, selectable text, find, the
+PDF's bookmarks as the outline, internal and web links; PDF JavaScript and forms never run),
+and a PDF referenced as an image (`image::figure.pdf[]`, `![](figure.pdf#page=2)`) shows that
+page. The app has open/recent/reload, live reload on save, an outline sidebar,
 light/dark themes, zoom and link routing. Linux is the main target; macOS and Windows builds
 are tested in CI for every release, PDF export included.
 

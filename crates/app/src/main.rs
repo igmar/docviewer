@@ -413,6 +413,9 @@ struct SmokeReport {
     /// restored the document exactly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     find: Option<serde_json::Value>,
+    /// PDF documents: the number of pages shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pages: Option<u32>,
     /// DOCVIEW_SMOKE_PDF: whether the export succeeded, with path or error.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pdf: Option<serde_json::Value>,

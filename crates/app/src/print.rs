@@ -39,6 +39,15 @@ pub async fn export_pdf(app: AppHandle, path: Option<String>) -> Result<Option<S
         },
     };
     let target = std::path::absolute(&target).map_err(|e| e.to_string())?;
+    // A PDF is exported as itself, not re-printed from its rendered pages.
+    let current = app.state::<crate::AppState>().current.lock().unwrap().as_ref().map(|c| c.path.clone());
+    if let Some(source) = current.filter(|p| docview_core::Format::detect(p) == Some(docview_core::Format::Pdf)) {
+        let same = matches!((source.canonicalize(), target.canonicalize()), (Ok(a), Ok(b)) if a == b);
+        if !same {
+            std::fs::copy(&source, &target).map_err(|e| format!("cannot write {}: {e}", target.display()))?;
+        }
+        return Ok(Some(target.to_string_lossy().into_owned()));
+    }
     let window = app.get_webview_window("main").ok_or("no window")?;
     let (tx, rx) = mpsc::channel();
     export(&window, &target, tx)?;

@@ -15,7 +15,7 @@
 Name:           docview
 Version:        1.2.0
 Release:        1%{?dist}
-Summary:        Read-only viewer for AsciiDoc, reStructuredText and Markdown
+Summary:        Read-only viewer for AsciiDoc, reStructuredText, Markdown and PDF
 
 URL:            https://github.com/igmar/docviewer
 Source0:        %{name}-%{version}.tar.gz
@@ -53,8 +53,9 @@ Suggests:       gnuplot
 docview renders AsciiDoc, reStructuredText and Markdown documents for
 reading: diagrams (WaveDrom, Mermaid, Graphviz, Vega, draw.io, Excalidraw
 and more), math, syntax highlighting, includes, Sphinx and GitHub
-extensions, find, printing and PDF export. Everything works offline, and the
-view reloads when the files change. Documents are treated as untrusted: they
+extensions, find, printing and PDF export. It also shows PDF files, with
+their bookmarks and links. Everything works offline, and the view reloads
+when the files change. Documents are treated as untrusted: they
 cannot run scripts or reach the network.
 
 %prep

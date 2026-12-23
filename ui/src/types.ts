@@ -1,6 +1,6 @@
 // Mirrors of the Rust payloads (crates/app/src/{main,document,settings}.rs).
 
-export type Format = 'asciidoc' | 'rst' | 'markdown';
+export type Format = 'asciidoc' | 'rst' | 'markdown' | 'pdf';
 
 export interface Diagnostic {
   line: number;

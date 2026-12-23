@@ -29,7 +29,12 @@ const statusEl = document.getElementById('vw-status-doc')!;
 const problemsBtn = document.getElementById('vw-status-problems') as HTMLButtonElement;
 const problemsEl = document.getElementById('vw-problems')!;
 const noticeEl = document.getElementById('vw-status-notice')!;
-const view = new View(docEl, (v) => inTauri && void invoke('save_view', { view: v }));
+/** pdf.js and the PDF view, loaded with the first PDF. */
+let pdfModule: typeof import('./app/pdf.ts') | null = null;
+const view = new View(docEl, (v) => {
+  if (inTauri) void invoke('save_view', { view: v });
+  pdfModule?.pdfZoomChanged();
+});
 const outline = new Outline(document.getElementById('vw-outline')!, scroller, docEl);
 const findBar = document.getElementById('vw-find')!;
 const about = new About();
@@ -59,6 +64,8 @@ async function show({ doc, fragment, reload }: DocLoaded) {
   const gen = ++generation;
   const t0 = performance.now();
   const keepScroll = reload ? scroller.scrollTop : 0;
+  if (doc.format === 'pdf') return showPdf({ doc, fragment, reload }, gen, t0, keepScroll);
+  pdfModule?.closePdf();
   const base = baseUrl(doc);
   let r;
   try {
@@ -105,6 +112,39 @@ async function show({ doc, fragment, reload }: DocLoaded) {
   showProblems(r.messages, doc.name);
   if (reload) notify(`Reloaded ${doc.name}`);
   if (smoke) void report(doc, { ...r, total, diagrams, images, math });
+}
+
+/** A PDF: pages, text and links from pdf.js; its bookmarks become the outline. */
+async function showPdf({ doc, fragment, reload }: DocLoaded, gen: number, t0: number, keepScroll: number) {
+  let r;
+  try {
+    pdfModule ??= await import('./app/pdf.ts');
+    if (gen !== generation) return;
+    r = await pdfModule.showPdf(docEl, scroller, baseUrl(doc) + encodeURIComponent(doc.name), () => view.settings.zoom);
+  } catch (err) {
+    if (gen !== generation) return;
+    docEl.replaceChildren();
+    outline.build([]);
+    notify(`Could not show ${doc.name}: ${(err as Error).message}`, true);
+    if (smoke) void report(doc, null);
+    return;
+  }
+  if (gen !== generation) return;
+  if (inTauri) void invoke('watch_dependencies');
+  outline.build(r.outline);
+  scroller.scrollTop = keepScroll;
+  find.refresh();
+  if (fragment && !scrollToFragment(docEl, fragment)) notify(`No target for #${fragment}`);
+  if (!reload) noticeEl.textContent = '';
+  const total = performance.now() - t0;
+  statusEl.textContent = `pdf · ${r.pages} page${r.pages === 1 ? '' : 's'} · total ${total.toFixed(0)} ms`;
+  const messages: Message[] = r.problems.map((text) => ({ severity: 'WARN', text }));
+  showProblems(messages, doc.name);
+  if (reload) notify(`Reloaded ${doc.name}`);
+  if (smoke) {
+    const none = { count: 0, failed: 0, errors: [], notEnabled: 0, remote: 0 };
+    void report(doc, { converterMs: r.ms, total, messages, diagrams: none, images: none, math: { count: 0, failed: '' }, pages: r.pages });
+  }
 }
 
 /** asciidoctor-bibtex citations: load the .bib, then format in place. */
@@ -260,6 +300,7 @@ async function report(doc: LoadedDocument, r: Record<string, any> | null) {
         typeof WebAssembly === 'object' ? 'wasm' : '',
       ].filter(Boolean),
       find: r && smokeFind ? find.selfTest(smokeFind) : undefined,
+      pages: r?.pages,
       pdf,
     },
   });
@@ -318,7 +359,7 @@ window.addEventListener(
 );
 
 const empty = `<div class="vw-empty"><p>Open a document with <kbd>Ctrl</kbd>+<kbd>O</kbd>, drop one here,
-  or run <code>docview FILE</code>.</p><p>AsciiDoc · reStructuredText · Markdown</p></div>`;
+  or run <code>docview FILE</code>.</p><p>AsciiDoc · reStructuredText · Markdown · PDF</p></div>`;
 
 async function start() {
   if (!inTauri) return startPreview();
@@ -344,7 +385,7 @@ async function start() {
 
 /**
  * Dev-only browser preview (`npm run dev`), stripped from builds:
- *   /?doc=/abs/file.adoc                       AsciiDoc via the worker
+ *   /?doc=/abs/file.adoc                       AsciiDoc via the worker (or a .pdf)
  *   /?html=/abs/file.html&format=markdown      HTML pre-rendered by Rust
  *                                              (cargo run -p docview-core --example md2html)
  * Tauri IPC is mocked; calls are recorded on `window.__vw.calls` and the
@@ -375,12 +416,15 @@ async function startPreview() {
     docEl.innerHTML = empty;
     return;
   }
-  const text = await (await fetch(`/@fs${path}`)).text();
   const name = q.get('name') ?? path.split('/').pop() ?? path;
+  const isPdf = /\.pdf$/i.test(path); // /?doc=/abs/file.pdf: pdf.js reads it itself
+  const text = isPdf ? '' : await (await fetch(`/@fs${path}`)).text();
   const format = (q.get('format') ?? 'asciidoc') as LoadedDocument['format'];
-  const doc: LoadedDocument = docPath
-    ? { path, name, format: 'asciidoc', text, html: null, diagnostics: [], load_ms: 0, base: '' }
-    : { path, name, format, text: '', html: text, diagnostics: [], load_ms: 0, base: '' };
+  const doc: LoadedDocument = isPdf
+    ? { path, name, format: 'pdf', text, html: null, diagnostics: [], load_ms: 0, base: '' }
+    : docPath
+      ? { path, name, format: 'asciidoc', text, html: null, diagnostics: [], load_ms: 0, base: '' }
+      : { path, name, format, text: '', html: text, diagnostics: [], load_ms: 0, base: '' };
   await show({ doc, fragment: location.hash.slice(1) || null, reload: false });
 }
 

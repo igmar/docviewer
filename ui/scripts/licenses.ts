@@ -54,8 +54,22 @@ const components: Component[] = [];
 
 // npm: production packages from the lockfile.
 const lock = JSON.parse(readFileSync(join(ui, 'package-lock.json'), 'utf8'));
+// Not in the app: pdf.js's optional canvas for running under Node.
+const NOT_BUNDLED = /(^|\/)node_modules\/@napi-rs\//;
+// pdf.js: the fonts, CMaps and decoders the app bundles (app/pdf.ts) carry
+// their own licences (Liberation Sans and the scripting engine are not bundled).
+const PDFJS_EXTRA = [
+  'cmaps/LICENSE',
+  'standard_fonts/LICENSE_FOXIT',
+  'wasm/LICENSE_OPENJPEG',
+  'wasm/LICENSE_PDFJS_OPENJPEG',
+  'wasm/LICENSE_JBIG2',
+  'wasm/LICENSE_PDFJS_JBIG2',
+  'wasm/LICENSE_QCMS',
+  'wasm/LICENSE_PDFJS_QCMS',
+];
 for (const [path, info] of Object.entries<any>(lock.packages)) {
-  if (!path || info.dev) continue;
+  if (!path || info.dev || NOT_BUNDLED.test(path)) continue;
   const dir = join(ui, path);
   let pkg: any = {};
   try {
@@ -64,13 +78,14 @@ for (const [path, info] of Object.entries<any>(lock.packages)) {
     /* optional dependency not installed on this platform */
     continue;
   }
+  const pdfjs = pkg.name === 'pdfjs-dist';
   components.push({
     name: pkg.name ?? path.replace(/^.*node_modules\//, ''),
     version: pkg.version ?? info.version ?? '',
-    license: String(pkg.license ?? info.license ?? 'see licence text'),
+    license: pdfjs ? 'Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT' : String(pkg.license ?? info.license ?? 'see licence text'),
     repository: repoUrl(pkg.repository) ?? pkg.homepage,
     ecosystem: 'npm',
-    texts: licenseTexts(dir),
+    texts: [...licenseTexts(dir), ...(pdfjs ? PDFJS_EXTRA.map((f) => addText(readFileSync(join(dir, f), 'utf8'))) : [])],
   });
 }
 

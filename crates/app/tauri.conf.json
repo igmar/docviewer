@@ -21,7 +21,7 @@
         "font-src": "'self' data:",
         "media-src": "'self' blob: doc: http://doc.localhost",
         "worker-src": "'self'",
-        "connect-src": "ipc: http://ipc.localhost doc: http://doc.localhost",
+        "connect-src": "'self' ipc: http://ipc.localhost doc: http://doc.localhost",
         "object-src": "'none'",
         "base-uri": "'none'",
         "form-action": "'none'"
@@ -46,8 +46,8 @@
       "icons/icon.ico"
     ],
     "category": "Productivity",
-    "shortDescription": "Read-only viewer for AsciiDoc, reStructuredText and Markdown",
-    "longDescription": "Renders AsciiDoc, reStructuredText and Markdown documents with diagrams (WaveDrom, Mermaid, Graphviz and more), math and syntax highlighting, fully offline. Reloads when files change.",
+    "shortDescription": "Read-only viewer for AsciiDoc, reStructuredText, Markdown and PDF",
+    "longDescription": "Renders AsciiDoc, reStructuredText and Markdown documents with diagrams (WaveDrom, Mermaid, Graphviz and more), math and syntax highlighting, and shows PDF files, fully offline. Reloads when files change.",
     "license": "MIT",
     "fileAssociations": [
       {

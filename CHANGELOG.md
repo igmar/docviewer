@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **PDF files:** open a `.pdf` like any other document. Pages are drawn by
+  pdf.js (bundled, offline) as they come into view, at the current zoom, and
+  wide pages fit the window. The text is selectable and searchable with find,
+  the PDF's bookmarks fill the outline, internal links jump to their place,
+  and web links open in the browser as usual. PDF JavaScript and forms never
+  run, and nothing is loaded from the network. Export PDF writes a copy of the
+  file; Print… prints the pages.
+- **PDF figures:** a PDF referenced as an image in AsciiDoc, RST or Markdown
+  (`image::figure.pdf[]`, `![](figure.pdf)`) shows its first page, or another
+  with `#page=N`.
+
 ## 1.2.0 — 2026-12-23
 
 ### Added

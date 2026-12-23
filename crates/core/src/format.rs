@@ -8,6 +8,8 @@ pub enum Format {
     Asciidoc,
     Rst,
     Markdown,
+    /// Shown as is (pdf.js in the webview); nothing is converted.
+    Pdf,
 }
 
 const EXTENSIONS: &[(&str, Format)] = &[
@@ -20,6 +22,7 @@ const EXTENSIONS: &[(&str, Format)] = &[
     ("markdown", Format::Markdown),
     ("mdown", Format::Markdown),
     ("mkd", Format::Markdown),
+    ("pdf", Format::Pdf),
 ];
 
 impl Format {
@@ -44,6 +47,7 @@ mod tests {
         assert_eq!(Format::detect(Path::new("a/B.ADOC")), Some(Format::Asciidoc));
         assert_eq!(Format::detect(Path::new("x.rst")), Some(Format::Rst));
         assert_eq!(Format::detect(Path::new("README.md")), Some(Format::Markdown));
+        assert_eq!(Format::detect(Path::new("Manual.PDF")), Some(Format::Pdf));
         assert_eq!(Format::detect(Path::new("Makefile")), None);
         assert_eq!(Format::detect(Path::new("notes.txt")), None);
     }

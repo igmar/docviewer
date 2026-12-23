@@ -1,0 +1,10 @@
+= PDF figures
+
+A PDF referenced as an image shows its first page:
+
+.The first page of the sample
+image::sample.pdf[First page]
+
+`#page=N` picks another page, and a width scales it:
+
+image::sample.pdf#page=3[Page three,width=300]

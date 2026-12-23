@@ -55,6 +55,19 @@
   .vw-diagram, .stemblock, div.math, mjx-container[display='true'] { overflow: visible; }
   img, .vw-diagram img { max-width: 100% !important; height: auto !important; }
 
+  /* PDF documents: one drawn page per sheet, scaled to the paper width. */
+  .vw-pdf { display: block; padding: 0; }
+  .vw-pdf-page {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: var(--vw-pdf-aspect);
+    box-shadow: none;
+    break-after: page;
+    break-inside: avoid;
+  }
+  .vw-pdf-page:last-child { break-after: auto; }
+  .vw-pdf .textLayer, .vw-pdf-link { display: none; }
+
   /* Page breaks */
   h1, h2, h3, h4, h5, h6, .title, caption, dt, p.admonition-title, .markdown-alert-title {
     break-after: avoid;

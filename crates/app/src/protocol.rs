@@ -30,7 +30,8 @@ fn image_mime(path: &std::path::Path) -> Option<&'static str> {
     })
 }
 
-/// Video and audio files larger than this are refused.
+/// Video, audio and PDF files (served whole, not watched as includes)
+/// larger than this are refused.
 const MEDIA_MAX: u64 = 256 * 1024 * 1024;
 
 fn media_mime(path: &std::path::Path) -> Option<&'static str> {
@@ -47,6 +48,8 @@ fn media_mime(path: &std::path::Path) -> Option<&'static str> {
         "opus" => "audio/opus",
         "wav" => "audio/wav",
         "flac" => "audio/flac",
+        // A PDF document, or a PDF figure in one: read by pdf.js.
+        "pdf" => "application/pdf",
         _ => return None,
     })
 }
@@ -136,6 +139,7 @@ mod tests {
     fn media_types_by_extension() {
         assert_eq!(media_mime(std::path::Path::new("clip.MP4")), Some("video/mp4"));
         assert_eq!(media_mime(std::path::Path::new("notes.txt")), None);
+        assert_eq!(media_mime(std::path::Path::new("Manual.PDF")), Some("application/pdf"));
     }
 
     #[test]
