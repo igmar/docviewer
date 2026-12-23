@@ -50,5 +50,9 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
     ignore:
-      - dependency-name: "@tauri-apps/api"
+      # Tauri's npm parts move with the crate, by hand (see above).
+      - dependency-name: "@tauri-apps/*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Node's types follow the Node version CI runs (24), not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
