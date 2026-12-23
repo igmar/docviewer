@@ -6,8 +6,8 @@ mermaid.initialize({
   startOnLoad: false,
   securityLevel: 'strict',
   theme: 'default',
-  // Plain SVG text: labels must render when the SVG is shown as an <img>.
-  htmlLabels: false,
+  // Labels must be plain SVG text, so they render when the SVG is shown as
+  // an <img>: mermaid 13 always draws them that way (it dropped htmlLabels).
   suppressErrorRendering: true,
 });
 
