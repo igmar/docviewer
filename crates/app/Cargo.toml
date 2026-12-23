@@ -35,6 +35,12 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSView", "NSWindow"] }
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-app-kit", "WKWebView"] }
 
+# PDF export runs WebView2's PrintToPdf directly. Same versions as wry uses.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39.1"
+windows-core = "0.62.2"
+windows = { version = "0.62.2", features = ["Win32_Globalization"] }
+
 
 [features]
 # Embed ui/dist instead of loading the Vite dev server. The Tauri CLI enables

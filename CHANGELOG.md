@@ -5,8 +5,10 @@
 ### Added
 
 - **Windows (x64):** an NSIS installer (`-setup.exe`) and an MSI, built and
-  smoke-tested in CI for every release. Unsigned. Export PDF is not available
-  on Windows yet.
+  smoke-tested in CI for every release. Unsigned.
+- **Windows:** View → Export PDF… (Ctrl+Shift+E) through WebView2, with the
+  same margins as on Linux and macOS, on the paper size of the Windows region
+  settings (Letter or A4).
 - Local renderers on Windows find programs with the PATHEXT extensions
   (`plantuml` finds `plantuml.exe` or `plantuml.bat`).
 

@@ -942,6 +942,9 @@ dependencies = [
  "tauri-plugin-opener",
  "tempfile",
  "webkit2gtk",
+ "webview2-com",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

@@ -155,11 +155,15 @@ jobs:
           done
 
       - name: PDF export in the real webview
-        if: runner.os != 'Windows'
         shell: bash
         run: |
           if [ "$RUNNER_OS" = macOS ]; then
             brew install --quiet poppler
+            run() { "$@"; }
+          elif [ "$RUNNER_OS" = Windows ]; then
+            # poppler from the runner's preinstalled MSYS2.
+            /c/msys64/usr/bin/pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-poppler > /dev/null
+            export PATH="/c/msys64/ucrt64/bin:$PATH"
             run() { "$@"; }
           else
             run() { dbus-run-session -- xvfb-run -a timeout 120 "$@"; }

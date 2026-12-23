@@ -4,7 +4,7 @@
 //! webview's own print operation without a dialog, saving to a file:
 //! WebKitGTK with GTK's "Print to File" printer and a PDF output URI on
 //! Linux, WKWebView's NSPrintOperation with the "save" job disposition on
-//! macOS. Both print the page with its print stylesheet (ui/src/print.css).
+//! macOS, WebView2's PrintToPdf on Windows. Both print the page with its print stylesheet (ui/src/print.css).
 //! WebKit ignores the stylesheet's `@page` margins, so the export sets the
 //! same margins on the print operation itself.
 
@@ -15,7 +15,6 @@ use tauri::{AppHandle, Manager};
 
 /// Page margins in millimetres (top, right, bottom, left), as in the
 /// `@page` rule of ui/src/print.css.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
 const MARGINS_MM: [f64; 4] = [18.0, 16.0, 20.0, 16.0];
 
 /// Generous: large documents take a while to paginate.
@@ -234,7 +233,83 @@ mod macos {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(windows)]
+fn export(window: &tauri::WebviewWindow, target: &Path, done: mpsc::Sender<Result<(), String>>) -> Result<(), String> {
+    let target = target.to_path_buf();
+    window
+        .with_webview(move |wv| {
+            // with_webview runs this on the UI thread, which WebView2 requires.
+            if let Err(e) = win::export(&wv.controller(), &wv.environment(), &target, done.clone()) {
+                let _ = done.send(Err(e));
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+mod win {
+    use std::path::Path;
+    use std::sync::mpsc;
+
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Controller, ICoreWebView2Environment, ICoreWebView2Environment6, ICoreWebView2_7,
+        COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT,
+    };
+    use webview2_com::PrintToPdfCompletedHandler;
+    use windows_core::{Interface, HSTRING, PCWSTR};
+
+    pub fn export(
+        controller: &ICoreWebView2Controller,
+        environment: &ICoreWebView2Environment,
+        target: &Path,
+        done: mpsc::Sender<Result<(), String>>,
+    ) -> Result<(), String> {
+        let err = |e: windows_core::Error| format!("PDF export: {e}");
+        // SAFETY: plain WebView2 COM calls on the UI thread; the handler
+        // owns everything it uses.
+        unsafe {
+            // PrintToPdf needs WebView2 runtime 92 or later.
+            let webview = controller.CoreWebView2().map_err(err)?.cast::<ICoreWebView2_7>().map_err(err)?;
+            let settings = environment.cast::<ICoreWebView2Environment6>().map_err(err)?.CreatePrintSettings().map_err(err)?;
+            // WebView2 measures in inches.
+            let [top, right, bottom, left] = super::MARGINS_MM.map(|mm| mm / 25.4);
+            settings.SetMarginTop(top).map_err(err)?;
+            settings.SetMarginRight(right).map_err(err)?;
+            settings.SetMarginBottom(bottom).map_err(err)?;
+            settings.SetMarginLeft(left).map_err(err)?;
+            let (width, height) = paper_inches();
+            settings.SetPageWidth(width).map_err(err)?;
+            settings.SetPageHeight(height).map_err(err)?;
+            settings.SetOrientation(COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT).map_err(err)?;
+            settings.SetShouldPrintBackgrounds(true).map_err(err)?;
+            settings.SetShouldPrintHeaderAndFooter(false).map_err(err)?;
+            let handler = PrintToPdfCompletedHandler::create(Box::new(move |result, ok| {
+                let _ = done.send(match result {
+                    Ok(()) if ok => Ok(()),
+                    Ok(()) => Err("PDF export failed".to_string()),
+                    Err(e) => Err(format!("PDF export failed: {e}")),
+                });
+                Ok(())
+            }));
+            webview.PrintToPdf(&HSTRING::from(target.as_os_str()), &settings, &handler).map_err(err)?;
+        }
+        Ok(())
+    }
+
+    /// The user's paper size from the Windows region settings: US Letter
+    /// where that is the norm, A4 otherwise (WebView2 defaults to Letter).
+    fn paper_inches() -> (f64, f64) {
+        use ::windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_IPAPERSIZE, LOCALE_RETURN_NUMBER};
+        let mut buf = [0u16; 2];
+        // SAFETY: with LOCALE_RETURN_NUMBER the API writes one u32 (two u16s).
+        let n = unsafe { GetLocaleInfoEx(PCWSTR::null(), LOCALE_IPAPERSIZE | LOCALE_RETURN_NUMBER, Some(&mut buf)) };
+        let size = u32::from(buf[0]) | (u32::from(buf[1]) << 16);
+        // 1 = Letter, 5 = Legal (use Letter); 9 = A4.
+        if n > 0 && matches!(size, 1 | 5) { (8.5, 11.0) } else { (210.0 / 25.4, 297.0 / 25.4) }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn export(_: &tauri::WebviewWindow, _: &Path, _: mpsc::Sender<Result<(), String>>) -> Result<(), String> {
     Err("PDF export is not implemented on this platform".into())
 }

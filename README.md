@@ -21,7 +21,7 @@ exact ditaa, gnuplot, blockdiag and others render through local programs once en
 Edit → External Renderers… (off by default; run without a shell, in a scratch folder, with a
 time limit). The app has open/recent/reload, live reload on save, an outline sidebar,
 light/dark themes, zoom and link routing. Linux is the main target; macOS and Windows builds
-are tested in CI for every release. PDF export works on Linux and macOS.
+are tested in CI for every release, PDF export included.
 
 | Keys | Action |
 |------|--------|
