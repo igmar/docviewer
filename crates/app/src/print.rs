@@ -15,6 +15,7 @@ use tauri::{AppHandle, Manager};
 
 /// Page margins in millimetres (top, right, bottom, left), as in the
 /// `@page` rule of ui/src/print.css.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const MARGINS_MM: [f64; 4] = [18.0, 16.0, 20.0, 16.0];
 
 /// Generous: large documents take a while to paginate.

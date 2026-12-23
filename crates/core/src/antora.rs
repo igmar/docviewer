@@ -121,12 +121,14 @@ mod tests {
     #[test]
     fn xrefs() {
         let doc = Path::new("/repo/docs/modules/ROOT/pages/guide/start.adoc");
-        let x = |h: &str| resolve_xref(doc, h).map(|p| p.to_string_lossy().into_owned());
-        assert_eq!(x("install.adoc").as_deref(), Some("/repo/docs/modules/ROOT/pages/install.adoc"));
-        assert_eq!(x("admin:users.adoc").as_deref(), Some("/repo/docs/modules/admin/pages/users.adoc"));
-        assert_eq!(x("api:ROOT:index.adoc").as_deref(), Some("/repo/api/modules/ROOT/pages/index.adoc"));
-        assert_eq!(x("api::index.adoc").as_deref(), Some("/repo/api/modules/ROOT/pages/index.adoc"));
-        assert_eq!(x("1.0@api:ROOT:index.adoc").as_deref(), Some("/repo/api/modules/ROOT/pages/index.adoc"));
+        // Compared as paths: on Windows the result uses `\` separators.
+        let x = |h: &str| resolve_xref(doc, h);
+        let p = |s: &str| Some(PathBuf::from(s));
+        assert_eq!(x("install.adoc"), p("/repo/docs/modules/ROOT/pages/install.adoc"));
+        assert_eq!(x("admin:users.adoc"), p("/repo/docs/modules/admin/pages/users.adoc"));
+        assert_eq!(x("api:ROOT:index.adoc"), p("/repo/api/modules/ROOT/pages/index.adoc"));
+        assert_eq!(x("api::index.adoc"), p("/repo/api/modules/ROOT/pages/index.adoc"));
+        assert_eq!(x("1.0@api:ROOT:index.adoc"), p("/repo/api/modules/ROOT/pages/index.adoc"));
         assert_eq!(x("https://example.com/a.adoc"), None);
         assert_eq!(resolve_xref(Path::new("/repo/notes/a.adoc"), "b.adoc"), None);
     }

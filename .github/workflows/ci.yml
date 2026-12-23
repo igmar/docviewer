@@ -90,7 +90,7 @@ jobs:
       - name: Rust tests and lints
         # generate_context! embeds ui/dist, so the frontend must be built first.
         run: |
-          cargo test --workspace --locked
+          cargo test --workspace --locked --no-fail-fast
           cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Build app and packages (Linux deb, rpm, AppImage; macOS app, dmg; Windows NSIS, MSI)
