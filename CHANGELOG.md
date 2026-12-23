@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Windows (x64):** an NSIS installer (`-setup.exe`) and an MSI, built and
+  smoke-tested in CI for every release. Unsigned. Export PDF is not available
+  on Windows yet.
+- Local renderers on Windows find programs with the PATHEXT extensions
+  (`plantuml` finds `plantuml.exe` or `plantuml.bat`).
+
 ## 1.1.0 — 2026-12-11
 
 ### Added

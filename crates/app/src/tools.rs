@@ -154,13 +154,29 @@ pub fn split_command(s: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// The program's path: as given when it contains a `/`, else from PATH.
+/// The program's path: as given when it contains a path separator, else
+/// from PATH (on Windows also with the PATHEXT extensions: `plantuml` finds
+/// `plantuml.exe` or `plantuml.bat`).
 pub fn which(program: &str) -> Option<PathBuf> {
-    if program.contains('/') {
+    if program.contains('/') || (cfg!(windows) && program.contains('\\')) {
         let p = PathBuf::from(program);
         return p.is_file().then_some(p);
     }
-    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(program)).find(|p| is_executable(p))
+    let exts = executable_extensions();
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .flat_map(|d| exts.iter().map(move |e| d.join(format!("{program}{e}"))))
+        .find(|p| is_executable(p))
+}
+
+#[cfg(windows)]
+fn executable_extensions() -> Vec<String> {
+    let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    std::iter::once(String::new()).chain(pathext.split(';').filter(|e| !e.is_empty()).map(str::to_lowercase)).collect()
+}
+
+#[cfg(not(windows))]
+fn executable_extensions() -> Vec<String> {
+    vec![String::new()]
 }
 
 #[cfg(unix)]

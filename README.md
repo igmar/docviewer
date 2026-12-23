@@ -20,7 +20,8 @@ Excalidraw, all offline; `.drawio` and `.excalidraw` files can be used as images
 exact ditaa, gnuplot, blockdiag and others render through local programs once enabled under
 Edit → External Renderers… (off by default; run without a shell, in a scratch folder, with a
 time limit). The app has open/recent/reload, live reload on save, an outline sidebar,
-light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are paused.
+light/dark themes, zoom and link routing. Linux is the main target; macOS and Windows builds
+are tested in CI for every release. PDF export works on Linux and macOS.
 
 | Keys | Action |
 |------|--------|
@@ -42,24 +43,26 @@ light/dark themes, zoom and link routing. Linux is the target; macOS/Windows are
 | `ui/` | TypeScript + Vite frontend: asciidoctor.js worker, diagrams, outline, view settings |
 | `tests/corpus` | Sample documents per feature |
 
-## Install (Linux)
+## Install
 
 Download a package from the [Releases](https://github.com/igmar/docviewer/releases)
 page: `.deb`, `.rpm` and AppImage for Linux (x86_64), a native RPM for Fedora 44
-and later, and a `.dmg` for macOS (Apple Silicon, unsigned: right-click → Open
-the first time). The Linux packages register docview as a viewer for Markdown,
+and later, a `.dmg` for macOS (Apple Silicon, unsigned: right-click → Open
+the first time), and an installer for Windows (x64; `-setup.exe` or `.msi`,
+unsigned: SmartScreen asks once, "More info" → "Run anyway"). The Linux packages register docview as a viewer for Markdown,
 reStructuredText and AsciiDoc (including a `text/x-asciidoc` MIME type, which
 shared-mime-info lacks). See [CHANGELOG.md](CHANGELOG.md) for what each release
 contains.
 
 ```bash
-sudo dnf install ./docview-1.0.0-1.fc44.x86_64.rpm  # Fedora 44+
-sudo apt install ./docview_1.0.0_amd64.deb          # Debian/Ubuntu
+sudo dnf install ./docview-1.1.0-1.fc44.x86_64.rpm  # Fedora 44+
+sudo apt install ./docview_1.1.0_amd64.deb          # Debian/Ubuntu
 ```
 
 Releases are made by pushing a tag `vX.Y.Z` that matches the version in the
 `Cargo.toml` files (with a `## X.Y.Z` section in CHANGELOG.md): CI builds and
-tests everything for that tag, including macOS, then publishes the release.
+tests everything for that tag, including macOS and Windows, then publishes the
+release.
 
 ### Fedora RPM from source (Fedora 44 and later)
 
