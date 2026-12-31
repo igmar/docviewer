@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 — 2026-12-31
+
+### Fixed
+
+- **Linux:** the packages register docview for PDF files, so desktops offer it
+  in "Open With" and let you make it the default. It doesn't replace the
+  current default PDF viewer by itself.
+
 ## 1.3.0 — 2026-12-23
 
 ### Added

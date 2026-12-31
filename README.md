@@ -53,13 +53,13 @@ page: `.deb`, `.rpm` and AppImage for Linux (x86_64), a native RPM for Fedora 44
 and later, a `.dmg` for macOS (Apple Silicon, unsigned: right-click → Open
 the first time), and an installer for Windows (x64; `-setup.exe` or `.msi`,
 unsigned: SmartScreen asks once, "More info" → "Run anyway"). The Linux packages register docview as a viewer for Markdown,
-reStructuredText and AsciiDoc (including a `text/x-asciidoc` MIME type, which
+reStructuredText, AsciiDoc and PDF (including a `text/x-asciidoc` MIME type, which
 shared-mime-info lacks). See [CHANGELOG.md](CHANGELOG.md) for what each release
 contains.
 
 ```bash
-sudo dnf install ./docview-1.3.0-1.fc44.x86_64.rpm  # Fedora 44+
-sudo apt install ./docview_1.3.0_amd64.deb          # Debian/Ubuntu
+sudo dnf install ./docview-1.3.1-1.fc44.x86_64.rpm  # Fedora 44+
+sudo apt install ./docview_1.3.1_amd64.deb          # Debian/Ubuntu
 ```
 
 Releases are made by pushing a tag `vX.Y.Z` that matches the version in the

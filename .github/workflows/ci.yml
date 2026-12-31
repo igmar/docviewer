@@ -216,6 +216,10 @@ jobs:
           sudo apt-get install -y ./target/release/bundle/deb/*.deb
           test -x /usr/bin/docview
           desktop-file-validate /usr/share/applications/docview.desktop
+          # Linux only (tauri.linux.conf.json): offered for PDFs in "Open With".
+          for t in text/markdown text/x-rst text/x-asciidoc application/pdf; do
+            grep -q "^MimeType=.*$t;" /usr/share/applications/docview.desktop || { echo "::error::$t is not registered"; exit 1; }
+          done
           # The package registers an AsciiDoc MIME type (shared-mime-info has none).
           # gio reads the shared-mime-info database (xdg-mime falls back to
           # `file` when there is no desktop session, which knows no AsciiDoc).
@@ -312,6 +316,10 @@ jobs:
           rpm -q docview
           test -x /usr/bin/docview
           desktop-file-validate /usr/share/applications/docview.desktop
+          # Linux only (tauri.linux.conf.json): offered for PDFs in "Open With".
+          for t in text/markdown text/x-rst text/x-asciidoc application/pdf; do
+            grep -q "^MimeType=.*$t;" /usr/share/applications/docview.desktop || { echo "::error::$t is not registered"; exit 1; }
+          done
           # WebKit's bubblewrap sandbox cannot start in an unprivileged
           # container; off for this test run only.
           export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1

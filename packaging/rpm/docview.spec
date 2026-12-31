@@ -13,7 +13,7 @@
 %global appid nl.palsenberg.docview
 
 Name:           docview
-Version:        1.3.0
+Version:        1.3.1
 Release:        1%{?dist}
 Summary:        Read-only viewer for AsciiDoc, reStructuredText, Markdown and PDF
 
@@ -97,8 +97,8 @@ sed -e '/^{{#if/d' -e '/^{{\/if}}/d' \
     -e 's/{{exec}}/docview/g' \
     -e 's/{{icon}}/docview/' \
     -e 's/{{categories}}/Office;Viewer;/' \
-    -e 's/{{comment}}/Read-only viewer for AsciiDoc, reStructuredText and Markdown/' \
-    -e 's|{{mime_type}}|text/markdown;text/x-rst;text/x-asciidoc|' \
+    -e 's/{{comment}}/Read-only viewer for AsciiDoc, reStructuredText, Markdown and PDF/' \
+    -e 's|{{mime_type}}|text/markdown;text/x-rst;text/x-asciidoc;application/pdf|' \
     packaging/linux/docview.desktop > %{buildroot}%{_datadir}/applications/docview.desktop
 
 for size in 32 64 128; do
@@ -114,6 +114,7 @@ install -Dpm 0644 packaging/linux/docview-asciidoc.xml \
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/docview.desktop
+grep -q "^MimeType=.*application/pdf" %{buildroot}%{_datadir}/applications/docview.desktop
 python3 packaging/rpm/bundled.py check %{SOURCE2}
 export RUSTFLAGS='%{build_rustflags}'
 cargo test --release --frozen -p docview-core -p docview-rst
@@ -127,6 +128,9 @@ cargo test --release --frozen -p docview-core -p docview-rst
 %{_datadir}/mime/packages/docview-asciidoc.xml
 
 %changelog
+* Thu Dec 31 2026 Igmar Palsenberg <igmar@palsenberg.com> - 1.3.1-1
+- Register docview for PDF files (1.3.1)
+
 * Wed Dec 23 2026 Igmar Palsenberg <igmar@palsenberg.com> - 1.3.0-1
 - PDF files and PDF figures (1.3.0)
 

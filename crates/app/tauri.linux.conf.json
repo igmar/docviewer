@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "md",
+          "markdown",
+          "mdown",
+          "mkd"
+        ],
+        "mimeType": "text/markdown",
+        "name": "Markdown document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "rst",
+          "rest"
+        ],
+        "mimeType": "text/x-rst",
+        "name": "reStructuredText document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "adoc",
+          "asciidoc"
+        ],
+        "mimeType": "text/x-asciidoc",
+        "name": "AsciiDoc document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pdf"
+        ],
+        "mimeType": "application/pdf",
+        "name": "PDF document",
+        "role": "Viewer"
+      }
+    ]
+  }
+}
